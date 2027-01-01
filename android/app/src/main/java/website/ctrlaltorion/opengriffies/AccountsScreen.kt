@@ -148,7 +148,11 @@ fun AccountsScreen(
         Modifier.fillMaxSize().background(CB.background).verticalScroll(rememberScrollState()).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text("Accounts", color = CB.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Accounts", color = CB.text, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            AboutInfoButton()
+        }
+        NeglaxEntryCard(onOpen = LocalOpenAbout.current)
         SniffiesAccountsSection(model, onEditProfile = onEditProfile)
         SignInCard(model, Source.grindr)
         if (model.grindrEmail != null) {

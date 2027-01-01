@@ -110,6 +110,7 @@ fun CommunityScreen(
             actions = {
                 IconButton(onClick = { onOpenHarem() }) { Icon(Icons.Default.Favorite, contentDescription = "Harem", tint = CB.danger) }
                 IconButton(onClick = { model.refreshCommunity() }) { Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = CB.blue) }
+                AboutInfoButton()
             },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = CB.background, titleContentColor = CB.text),
         )

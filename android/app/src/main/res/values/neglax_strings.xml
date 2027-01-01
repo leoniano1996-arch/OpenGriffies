@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="neglax_about_title">Acerca de</string>
+    <string name="neglax_open_about">Acerca de</string>
+    <string name="neglax_back">Volver</string>
+    <string name="neglax_version">Versión %1$s</string>
+    <string name="neglax_owner_label">Propietario</string>
+    <string name="neglax_owner_role">Propietario: NEGLAX</string>
+    <string name="neglax_contact">Contacto</string>
+    <string name="neglax_project_license">Proyecto y licencia</string>
+    <string name="neglax_original_link">Proyecto original</string>
+    <string name="neglax_original_subtitle">Repositorio del proyecto de código abierto</string>
+    <string name="neglax_source_link">Código fuente de esta versión</string>
+    <string name="neglax_source_subtitle">GPL-3.0</string>
+    <string name="neglax_gpl_link">Licencia GPL-3.0</string>
+    <string name="neglax_gpl_subtitle">Licencia Pública General GNU, versión 3</string>
+    <string name="neglax_credits_body">App de NEGLAX, basada en el proyecto OpenGriffies de código abierto y en Open Grind. Software libre bajo la Licencia Pública General GNU v3 (GPL-3.0); puedes usarla, estudiarla, modificarla y redistribuirla bajo esa licencia.</string>
+</resources>

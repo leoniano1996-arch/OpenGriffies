@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">OpenGriffies</string>
+    <string name="app_name">OpenGriffies · NEGLAX</string>
     <string name="widget_inbox_desc">Inbox widget: unread chats from Sniffies and Grindr.</string>
     <string name="widget_chats_desc">Chats widget: recent conversations from Sniffies and Grindr.</string>
     <string name="widget_logo_desc">Small OpenGriffies logo widget.</string>

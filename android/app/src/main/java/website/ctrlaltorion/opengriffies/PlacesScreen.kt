@@ -90,6 +90,7 @@ fun PlacesScreen(model: AppModel, onOpen: (Place) -> Unit) {
             title = { Text("Places", fontWeight = FontWeight.Bold) },
             actions = {
                 IconButton(onClick = { model.refreshPlaces() }) { Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = CB.blue) }
+                AboutInfoButton()
             },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = CB.background, titleContentColor = CB.text),
         )

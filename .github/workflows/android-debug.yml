@@ -3,9 +3,9 @@ name: Build Android debug APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, integrate/all]
+    branches: [main, integrate/all, neglax]
   pull_request:
-    branches: [main, integrate/all]
+    branches: [main, integrate/all, neglax]
 
 permissions:
   contents: read

@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.items
@@ -234,12 +235,16 @@ fun timeAgo(ms: Long?): String {
 
 @Composable
 fun WelcomeScreen(model: AppModel) {
+    Column(Modifier.fillMaxSize().background(CB.background).statusBarsPadding()) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.End) {
+        AboutInfoButton()
+    }
     Column(
         Modifier
-            .fillMaxSize()
-            .background(CB.background)
+            .weight(1f)
+            .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 28.dp),
+            .padding(horizontal = 20.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -254,6 +259,7 @@ fun WelcomeScreen(model: AppModel) {
         Text("OpenGriffies", color = CB.text, fontSize = 30.sp, fontWeight = FontWeight.Bold)
         SignInCard(model, Source.sniffies)
         SignInCard(model, Source.grindr)
+    }
     }
 }
 
@@ -850,6 +856,7 @@ fun GridScreen(
                 IconButton(onClick = { model.refreshGrid() }) {
                     Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.nearby_refresh), tint = CB.blue)
                 }
+                AboutInfoButton()
             },
         )
         WarningBanner(model.gridWarnings)
@@ -1097,6 +1104,7 @@ fun ChatsScreen(model: AppModel, onOpen: (Conversation) -> Unit, onOpenProfile: 
                 IconButton(onClick = { model.refreshChats() }, enabled = !model.loadingChats) {
                     Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.inbox_refresh), tint = CB.blue)
                 }
+                AboutInfoButton()
             },
         )
         WarningBanner(model.chatWarnings)

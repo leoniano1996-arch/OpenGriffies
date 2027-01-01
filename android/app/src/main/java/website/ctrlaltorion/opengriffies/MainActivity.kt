@@ -10,6 +10,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -34,6 +35,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.delay
@@ -53,6 +62,7 @@ sealed class Screen {
     data class Album(val item: SharedAlbum) : Screen()
     data object BlockedPairs : Screen()
     data class Spot(val spot: ProfileSpot) : Screen()
+    data object NeglaxAbout : Screen()
 }
 
 /** What a widget tap or refresh asked the app to open. */
@@ -210,36 +220,57 @@ fun Root(
         stack = stack.dropLast(1)
     }
 
+    val openNeglax = { if (stack.lastOrNull() != Screen.NeglaxAbout) stack = stack + Screen.NeglaxAbout }
+    CompositionLocalProvider(LocalOpenAbout provides openNeglax) {
     Box(Modifier.fillMaxSize()) {
         val current = stack.lastOrNull()
-        if (!model.signedInAnywhere) {
+        AnimatedContent(
+            targetState = Triple(stack, tab, model.signedInAnywhere),
+            transitionSpec = {
+                val initialDepth = initialState.first.size + if (initialState.first.isEmpty() && !initialState.third) 0 else 0
+                val forward = targetState.first.size > initialState.first.size ||
+                    (targetState.first.isEmpty() && initialState.first.isEmpty() && targetState.second > initialState.second)
+                if (forward) {
+                    (slideInHorizontally(tween(260)) { it / 6 } + fadeIn(tween(260))) togetherWith
+                        (slideOutHorizontally(tween(220)) { -it / 12 } + fadeOut(tween(200)))
+                } else {
+                    (slideInHorizontally(tween(260)) { -it / 12 } + fadeIn(tween(260))) togetherWith
+                        (slideOutHorizontally(tween(220)) { it / 6 } + fadeOut(tween(200)))
+                }
+            },
+            label = "screens",
+        ) { (shownStack, shownTab, shownSignedIn) ->
+        val shownScreen = shownStack.lastOrNull()
+        if (shownScreen == Screen.NeglaxAbout) {
+            NeglaxAboutScreen(onBack = { stack = stack.dropLast(1) })
+        } else if (!shownSignedIn) {
             WelcomeScreen(model)
-        } else if (current != null) {
-            when (current) {
+        } else if (shownScreen != null) {
+            when (shownScreen) {
                 is Screen.Profile -> ProfileScreen(
                     model = model,
-                    card = current.card,
+                    card = shownScreen.card,
                     onBack = { stack = stack.dropLast(1) },
                     onChat = { stack = stack + Screen.Chat(it) },
                     onOpenProfile = { stack = stack.dropLast(1) + Screen.Profile(it) },
                     onOpenPhoto = { photoView = it },
                     onOpenSpot = { stack = stack + Screen.Spot(it) },
                 )
-                is Screen.Chat -> if (model.isCurrentChat(current.target)) ChatScreen(
+                is Screen.Chat -> if (model.isCurrentChat(shownScreen.target)) ChatScreen(
                     model = model,
-                    initial = current.target,
+                    initial = shownScreen.target,
                     onBack = { stack = stack.dropLast(1) },
                     onOpenProfile = { stack = stack + Screen.Profile(it) },
                     onOpenPhoto = { photoView = it },
                 )
-                else LaunchedEffect(current) { stack = emptyList() }
+                else LaunchedEffect(shownScreen) { stack = emptyList() }
                 is Screen.Spot -> ProfileSpotScreen(
-                    spot = current.spot,
+                    spot = shownScreen.spot,
                     onBack = { stack = stack.dropLast(1) },
                 )
                 is Screen.PlaceDetail -> PlaceDetailScreen(
                     model = model,
-                    place = current.place,
+                    place = shownScreen.place,
                     onBack = { stack = stack.dropLast(1) },
                     onOpenProfile = { stack = stack + Screen.Profile(it) },
                     onOpenPhoto = { photoView = it },
@@ -251,12 +282,12 @@ fun Root(
                 )
                 is Screen.SavedProfile -> HaremProfileScreen(
                     model = model,
-                    item = current.item,
+                    item = shownScreen.item,
                     onBack = { stack = stack.dropLast(1) },
                     onRemoved = { stack = stack.dropLast(1) },
                     onOpenProfile = { stack = stack + Screen.Profile(it) },
                 )
-                is Screen.EditProfile -> EditProfileScreen(model, accountKey = current.accountKey, onBack = { stack = stack.dropLast(1) })
+                is Screen.EditProfile -> EditProfileScreen(model, accountKey = shownScreen.accountKey, onBack = { stack = stack.dropLast(1) })
                 Screen.Filters -> FiltersScreen(model, onBack = { stack = stack.dropLast(1) })
                 Screen.MapPicker -> MapPickerScreen(model, onBack = { stack = stack.dropLast(1) })
                 Screen.Views -> ViewsScreen(
@@ -271,10 +302,11 @@ fun Root(
                 )
                 is Screen.Album -> AlbumScreen(
                     model = model,
-                    item = current.item,
+                    item = shownScreen.item,
                     onBack = { stack = stack.dropLast(1) },
                     onOpenPhoto = { photoView = it },
                 )
+                Screen.NeglaxAbout -> NeglaxAboutScreen(onBack = { stack = stack.dropLast(1) })
                 Screen.BlockedPairs -> BlockedPairsScreen(
                     model = model,
                     onBack = { stack = stack.dropLast(1) },
@@ -287,13 +319,13 @@ fun Root(
                 bottomBar = {
                     NavigationBar(containerColor = CB.card) {
                         NavigationBarItem(
-                            selected = tab == 0,
+                            selected = shownTab == 0,
                             onClick = { tab = 0 },
                             icon = { Icon(Icons.Default.Home, contentDescription = "Nearby") },
                             label = { Text("Nearby") },
                         )
                         NavigationBarItem(
-                            selected = tab == 1,
+                            selected = shownTab == 1,
                             onClick = { tab = 1 },
                             icon = {
                                 if (model.unreadTotal > 0) {
@@ -307,19 +339,19 @@ fun Root(
                             label = { Text("Chats") },
                         )
                         NavigationBarItem(
-                            selected = tab == 2,
+                            selected = shownTab == 2,
                             onClick = { tab = 2 },
                             icon = { Icon(Icons.Default.Place, contentDescription = "Places") },
                             label = { Text("Places") },
                         )
                         NavigationBarItem(
-                            selected = tab == 3,
+                            selected = shownTab == 3,
                             onClick = { tab = 3 },
                             icon = { Icon(Icons.Default.Face, contentDescription = "Community") },
                             label = { Text("Community") },
                         )
                         NavigationBarItem(
-                            selected = tab == 4,
+                            selected = shownTab == 4,
                             onClick = { tab = 4 },
                             icon = { Icon(Icons.Default.Person, contentDescription = "Accounts") },
                             label = { Text("Accounts") },
@@ -328,7 +360,7 @@ fun Root(
                 },
             ) { pad ->
                 Box(Modifier.padding(pad).fillMaxSize()) {
-                    when (tab) {
+                    when (shownTab) {
                         0 -> GridScreen(
                             model = model,
                             onOpen = { stack = stack + Screen.Profile(it) },
@@ -363,6 +395,7 @@ fun Root(
                 }
             }
         }
+        }
 
         photoView?.let { urls ->
             PhotoViewerDialog(urls) { photoView = null }
@@ -371,7 +404,7 @@ fun Root(
         model.notice?.let { message ->
             AlertDialog(
                 onDismissRequest = { model.notice = null },
-                title = { Text("OpenGriffies") },
+                title = { Text("OpenGriffies · NEGLAX") },
                 text = { Text(message) },
                 confirmButton = {
                     TextButton(onClick = { model.notice = null }) { Text("OK") }
@@ -381,5 +414,6 @@ fun Root(
                 titleContentColor = CB.text,
             )
         }
+    }
     }
 }

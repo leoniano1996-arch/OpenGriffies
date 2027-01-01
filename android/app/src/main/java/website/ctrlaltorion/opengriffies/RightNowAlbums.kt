@@ -22,22 +22,15 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -64,8 +57,8 @@ val GrindrHostingPurple = Color(0xFFB18CFF)
 
 /** True when Grindr says this profile has an active Right Now or Hosting emblem. */
 fun rightNowLabel(status: String?): String? = when (status?.uppercase()) {
-    "HOSTING" -> "🏠 Hosting"
-    "NOT_HOSTING" -> "⚡ Right Now"
+    "HOSTING" -> "Hosting"
+    "NOT_HOSTING" -> "Right Now"
     else -> null
 }
 
@@ -78,14 +71,14 @@ fun RightNowSection(model: AppModel, onOpenAlbums: () -> Unit) {
         if (model.grindrEmail != null) model.refreshRightNow()
     }
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(CB.card).padding(14.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(CB.card).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text("Right Now", color = CB.text, fontWeight = FontWeight.Bold, fontSize = 16.sp)
         val post = model.rightNowPost?.takeIf { it.active }
         if (post != null) {
             Text(
-                if (post.hosting) "Your post is up with the 🏠 Hosting emblem." else "Your post is up as ⚡ Right Now.",
+                if (post.hosting) "Your post is up with the Hosting emblem." else "Your post is up as Right Now.",
                 color = GrindrHostingPurple,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 14.sp,
@@ -174,7 +167,7 @@ private fun RightNowDialog(model: AppModel, onClose: () -> Unit) {
                 )
                 Text("${text.length}/140", color = CB.muted, fontSize = 11.sp)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("🏠 Hosting (purple house emblem)", color = CB.text, modifier = Modifier.weight(1f), fontSize = 13.sp)
+                    Text("Hosting (purple house emblem)", color = CB.text, modifier = Modifier.weight(1f), fontSize = 13.sp)
                     Switch(checked = hosting, onCheckedChange = { hosting = it }, enabled = !busy)
                 }
                 Text(
@@ -238,7 +231,7 @@ fun AlbumsScreen(model: AppModel, onBack: () -> Unit, onOpen: (SharedAlbum) -> U
     Column(Modifier.fillMaxSize().background(CB.background)) {
         TopAppBar(
             navigationIcon = {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = CB.text) }
+                IconButton(onClick = onBack) { SymIcon(R.drawable.sym_arrow_back, contentDescription = "Back", tint = CB.text) }
             },
             title = { Text("Albums shared with you", fontWeight = FontWeight.Bold) },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = CB.background, titleContentColor = CB.text),
@@ -277,9 +270,10 @@ fun AlbumsScreen(model: AppModel, onBack: () -> Unit, onOpen: (SharedAlbum) -> U
             contentPadding = PaddingValues(14.dp),
         ) {
             items(matching, key = { it.albumId }) { album ->
+                AnimItem {
                 Column(
                     Modifier
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(18.dp))
                         .background(CB.card)
                         .clickable { onOpen(album) },
                 ) {
@@ -315,6 +309,7 @@ fun AlbumsScreen(model: AppModel, onBack: () -> Unit, onOpen: (SharedAlbum) -> U
                         if (counts.isNotEmpty()) Text(counts.joinToString(" · "), color = CB.muted, fontSize = 11.sp)
                     }
                 }
+                }
             }
         }
     }
@@ -342,7 +337,7 @@ fun AlbumScreen(
     Column(Modifier.fillMaxSize().background(CB.background)) {
         TopAppBar(
             navigationIcon = {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = CB.text) }
+                IconButton(onClick = onBack) { SymIcon(R.drawable.sym_arrow_back, contentDescription = "Back", tint = CB.text) }
             },
             title = {
                 Column {
@@ -381,6 +376,7 @@ fun AlbumScreen(
             contentPadding = PaddingValues(2.dp),
         ) {
             items(detail.content, key = { it.contentId }) { slide ->
+                AnimItem {
                 Box(
                     Modifier.aspectRatio(1f).clip(RoundedCornerShape(2.dp)).background(CB.card)
                         .clickable(enabled = !detail.locked && !slide.isVideo) { onOpenPhoto(listOf(slide.url)) },
@@ -392,17 +388,13 @@ fun AlbumScreen(
                         seed = "album:${detail.albumId}:${slide.contentId}",
                     )
                     if (slide.isVideo) {
-                        Text(
-                            "▶",
-                            color = Color.White,
-                            fontSize = 18.sp,
-                            modifier = Modifier
+                        SymIcon(R.drawable.sym_play_arrow, tint = Color.White, modifier = Modifier
                                 .align(Alignment.Center)
                                 .clip(RoundedCornerShape(50))
                                 .background(Color.Black.copy(alpha = 0.55f))
-                                .padding(horizontal = 10.dp, vertical = 4.dp),
-                        )
+                                .size(40.dp).padding(8.dp))
                     }
+                }
                 }
             }
         }
@@ -474,6 +466,7 @@ fun MyGrindrAlbumsDialog(model: AppModel, account: String, target: ChatTarget? =
                         }
                         if (photos?.isEmpty() == true) item { Text("No photos in your Grindr drawer.") }
                         itemsIndexed(photos.orEmpty(), key = { _, item -> item.id }) { index, item ->
+                            AnimItem {
                             Row(
                                 Modifier.fillMaxWidth().clickable(enabled = !busy) { selectedPhoto = item }.padding(4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -481,6 +474,7 @@ fun MyGrindrAlbumsDialog(model: AppModel, account: String, target: ChatTarget? =
                                 RadioButton(selected = item == photo, onClick = null, enabled = !busy, modifier = Modifier.padding(8.dp))
                                 RemoteImage(item.urls, modifier = Modifier.size(68.dp).clip(RoundedCornerShape(8.dp)))
                                 Text("Saved photo ${index + 1}", modifier = Modifier.padding(start = 8.dp))
+                            }
                             }
                         }
                     }
@@ -493,6 +487,7 @@ fun MyGrindrAlbumsDialog(model: AppModel, account: String, target: ChatTarget? =
                         }
                         if (albums?.isEmpty() == true) item { Text("You don’t have any albums yet.") }
                         items(albums.orEmpty(), key = { it.id }) { album ->
+                            AnimItem {
                             val enabled = !busy && (target == null || album.shareable)
                             Row(Modifier.fillMaxWidth().clickable(enabled = enabled) {
                                 selected = album
@@ -506,6 +501,7 @@ fun MyGrindrAlbumsDialog(model: AppModel, account: String, target: ChatTarget? =
                                     Text(album.title)
                                     Text(if (target != null && !album.shareable) "Not available to share" else "${album.count} items", color = CB.muted)
                                 }
+                            }
                             }
                         }
                         if (target != null && currentAlbum != null) {

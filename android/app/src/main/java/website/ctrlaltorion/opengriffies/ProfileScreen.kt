@@ -1,4 +1,5 @@
 package website.ctrlaltorion.opengriffies
+import androidx.compose.foundation.layout.size
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -18,22 +19,14 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -109,7 +102,7 @@ fun ProfileScreen(
     Column(Modifier.fillMaxSize().background(CB.background)) {
         TopAppBar(
             navigationIcon = {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = CB.text) }
+                IconButton(onClick = onBack) { SymIcon(R.drawable.sym_arrow_back, contentDescription = "Back", tint = CB.text) }
             },
             title = {
                 Text(
@@ -130,8 +123,8 @@ fun ProfileScreen(
                     },
                     enabled = !haremBusy,
                 ) {
-                    Icon(
-                        if (hared) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                    SymIcon(
+                        if (hared) R.drawable.sym_favorite_fill else R.drawable.sym_favorite,
                         contentDescription = if (hared) "Remove from Harem" else "Add to Harem",
                         tint = if (hared) CB.danger else CB.blue,
                     )
@@ -142,7 +135,7 @@ fun ProfileScreen(
                         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                         cm.setPrimaryClip(ClipData.newPlainText("profile", link))
                         model.notice = "Copied $link"
-                    }) { Text("🔗", fontSize = 18.sp) }
+                    }) { SymIcon(R.drawable.sym_link, tint = CB.text) }
                 }
             },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = CB.background, titleContentColor = CB.text),
@@ -201,14 +194,14 @@ fun ProfileScreen(
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(18.dp))
                             .background(CB.card)
                             .clickable { onOpenSpot(s) }
                             .padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Text("📍", fontSize = 20.sp)
+                        SymIcon(R.drawable.sym_location_on, tint = CB.text)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
                                 Units.miles(s.distanceMiles)?.let { "$it away" } ?: "Distance not shared",
@@ -220,7 +213,7 @@ fun ProfileScreen(
                             }
                             Text("Tap to see on map and get directions", color = CB.muted, fontSize = 11.sp)
                         }
-                        Text("›", color = CB.muted, fontSize = 20.sp)
+                        SymIcon(R.drawable.sym_chevron_right, tint = CB.muted, modifier = Modifier.size(20.dp))
                     }
                 }
                 val blurb = profile?.blurb ?: card.blurb

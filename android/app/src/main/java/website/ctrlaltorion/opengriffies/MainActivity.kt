@@ -1,5 +1,15 @@
 package website.ctrlaltorion.opengriffies
 
+import androidx.compose.ui.unit.dp
+
+import androidx.compose.ui.text.style.TextOverflow
+
+import androidx.compose.material3.NavigationBarItemDefaults
+
+import androidx.compose.material3.HorizontalDivider
+
+import androidx.compose.foundation.layout.Column
+
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -14,12 +24,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.Face
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Place
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -28,7 +32,6 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -317,45 +320,62 @@ fun Root(
             Scaffold(
                 containerColor = CB.background,
                 bottomBar = {
-                    NavigationBar(containerColor = CB.card) {
+                    Column {
+                    HorizontalDivider(thickness = 0.5.dp, color = CB.line.copy(alpha = 0.6f))
+                    CompositionLocalProvider(LocalNavItemColors provides NavigationBarItemDefaults.colors(
+                        selectedIconColor = CB.blue,
+                        selectedTextColor = CB.text,
+                        indicatorColor = CB.blue.copy(alpha = 0.16f),
+                        unselectedIconColor = CB.muted,
+                        unselectedTextColor = CB.muted,
+                    )) {
+                    NavigationBar(containerColor = CB.card, tonalElevation = 0.dp) {
                         NavigationBarItem(
+                            colors = LocalNavItemColors.current,
                             selected = shownTab == 0,
                             onClick = { tab = 0 },
-                            icon = { Icon(Icons.Default.Home, contentDescription = "Nearby") },
-                            label = { Text("Nearby") },
+                            icon = { SymIcon(R.drawable.sym_explore, contentDescription = "Nearby") },
+                            label = { Text("Nearby", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         )
                         NavigationBarItem(
+                            colors = LocalNavItemColors.current,
                             selected = shownTab == 1,
                             onClick = { tab = 1 },
                             icon = {
                                 if (model.unreadTotal > 0) {
                                     BadgedBox(badge = { Badge { Text(model.unreadTotal.toString()) } }) {
-                                        Icon(Icons.Default.Email, contentDescription = "Chats")
+                                        SymIcon(R.drawable.sym_chat_bubble, contentDescription = "Chats")
                                     }
                                 } else {
-                                    Icon(Icons.Default.Email, contentDescription = "Chats")
+                                    SymIcon(R.drawable.sym_chat_bubble, contentDescription = "Chats")
                                 }
                             },
-                            label = { Text("Chats") },
+                            label = { Text("Chats", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         )
                         NavigationBarItem(
+                            colors = LocalNavItemColors.current,
                             selected = shownTab == 2,
                             onClick = { tab = 2 },
-                            icon = { Icon(Icons.Default.Place, contentDescription = "Places") },
-                            label = { Text("Places") },
+                            icon = { SymIcon(R.drawable.sym_location_on, contentDescription = "Places") },
+                            label = { Text("Places", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         )
                         NavigationBarItem(
+                            colors = LocalNavItemColors.current,
                             selected = shownTab == 3,
                             onClick = { tab = 3 },
-                            icon = { Icon(Icons.Default.Face, contentDescription = "Community") },
-                            label = { Text("Community") },
+                            icon = { SymIcon(R.drawable.sym_groups, contentDescription = "Community") },
+                            label = { Text("Community", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         )
                         NavigationBarItem(
+                            colors = LocalNavItemColors.current,
                             selected = shownTab == 4,
                             onClick = { tab = 4 },
-                            icon = { Icon(Icons.Default.Person, contentDescription = "Accounts") },
-                            label = { Text("Accounts") },
+                            icon = { SymIcon(R.drawable.sym_person, contentDescription = "Accounts") },
+                            label = { Text("Accounts", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         )
+                    }
+                    }
+
                     }
                 },
             ) { pad ->

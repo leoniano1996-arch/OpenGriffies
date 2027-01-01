@@ -1,4 +1,8 @@
 package website.ctrlaltorion.opengriffies
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 
 import android.content.Intent
 import android.net.Uri
@@ -11,16 +15,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,11 +47,12 @@ fun SearchField(
         onValueChange = onValueChange,
         placeholder = { Text(placeholder, fontSize = 14.sp, maxLines = 1) },
         singleLine = true,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(28.dp),
+        leadingIcon = { SymIcon(R.drawable.sym_search, tint = CB.muted, modifier = Modifier.size(20.dp)) },
         trailingIcon = {
             if (value.isNotEmpty()) {
                 IconButton(onClick = { onValueChange("") }) {
-                    Icon(Icons.Default.Close, contentDescription = "Clear search", tint = CB.muted)
+                    SymIcon(R.drawable.sym_close, contentDescription = "Clear search", tint = CB.muted)
                 }
             }
         },
@@ -76,15 +75,17 @@ fun SortSelector(
 ) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
-        TextButton(onClick = { open = true }, modifier = Modifier.heightIn(min = 48.dp)) {
-            Text("Sort: " + current.label + " ▾", color = CB.blue, fontSize = 13.sp, maxLines = 1)
+        TextButton(onClick = { open = true }, modifier = Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(28.dp)).background(CB.card).border(1.dp, CB.line, RoundedCornerShape(28.dp))) {
+            SymIcon(R.drawable.sym_swap_vert, tint = CB.blue, modifier = Modifier.size(18.dp))
+            androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
+            Text("Sort: " + current.label, color = CB.text, fontSize = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             options.forEach { option ->
                 DropdownMenuItem(
                     text = { Text(option.label) },
                     trailingIcon = if (option == current) {
-                        { Icon(Icons.Default.Check, contentDescription = null) }
+                        { SymIcon(R.drawable.sym_check, contentDescription = null) }
                     } else null,
                     onClick = {
                         open = false
@@ -108,7 +109,7 @@ fun SearchSortRow(
     onSearch: (() -> Unit)? = null,
 ) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {

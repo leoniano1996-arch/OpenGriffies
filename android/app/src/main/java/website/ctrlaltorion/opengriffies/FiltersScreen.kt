@@ -1,4 +1,7 @@
 package website.ctrlaltorion.opengriffies
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -15,8 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -24,8 +25,6 @@ import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -48,7 +47,7 @@ fun FiltersScreen(model: AppModel, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().background(CB.background)) {
         TopAppBar(
             navigationIcon = {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = CB.text) }
+                IconButton(onClick = onBack) { SymIcon(R.drawable.sym_arrow_back, contentDescription = "Back", tint = CB.text) }
             },
             title = { Text("Filters", fontWeight = FontWeight.Bold) },
             actions = {
@@ -165,7 +164,7 @@ private fun Section(title: String, content: @Composable () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(CB.card)
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -185,19 +184,27 @@ private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
 
 @Composable
 fun Chip(label: String, on: Boolean, onClick: () -> Unit) {
-    Box(
+    val background by androidx.compose.animation.animateColorAsState(if (on) CB.blue.copy(alpha = 0.18f) else CB.card, label = "chipBackground")
+    val border by androidx.compose.animation.animateColorAsState(if (on) CB.blue.copy(alpha = 0.7f) else CB.line, label = "chipBorder")
+    androidx.compose.foundation.layout.Row(
         Modifier
-            .clip(RoundedCornerShape(50))
-            .background(if (on) CB.blue else CB.background)
-            .border(1.dp, if (on) Color.Transparent else CB.line, RoundedCornerShape(50))
-            .clickable { onClick() }
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .clip(RoundedCornerShape(12.dp))
+            .background(background)
+            .border(1.dp, border, RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .heightIn(min = 40.dp)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
     ) {
+        androidx.compose.animation.AnimatedVisibility(visible = on) {
+            SymIcon(R.drawable.sym_check, tint = CB.blue, modifier = Modifier.size(16.dp))
+        }
         Text(
             label,
-            color = if (on) CB.ink else CB.text,
+            color = if (on) CB.blue else CB.text,
             fontSize = 13.sp,
-            fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+            fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
             maxLines = 1,
         )
     }

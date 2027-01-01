@@ -70,7 +70,7 @@ object Neglax {
 fun AboutInfoButton(modifier: Modifier = Modifier) {
     val open = LocalOpenAbout.current
     IconButton(onClick = open, modifier = modifier) {
-        Icon(Icons.Default.Info, contentDescription = stringResource(R.string.neglax_open_about), tint = CB.muted)
+        SymIcon(R.drawable.sym_info, contentDescription = stringResource(R.string.neglax_open_about), tint = CB.muted)
     }
 }
 

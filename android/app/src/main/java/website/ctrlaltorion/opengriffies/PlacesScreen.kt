@@ -28,18 +28,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -89,12 +84,12 @@ fun PlacesScreen(model: AppModel, onOpen: (Place) -> Unit) {
         TopAppBar(
             title = { Text("Places", fontWeight = FontWeight.Bold) },
             actions = {
-                IconButton(onClick = { model.refreshPlaces() }) { Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = CB.blue) }
+                IconButton(onClick = { model.refreshPlaces() }) { SymIcon(R.drawable.sym_refresh, contentDescription = "Refresh", tint = CB.text) }
                 AboutInfoButton()
             },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = CB.background, titleContentColor = CB.text),
         )
-        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Chip("Most popular", sort == 0) { sort = 0 }
             Chip("Closest", sort == 1) { sort = 1 }
         }
@@ -116,12 +111,12 @@ fun PlacesScreen(model: AppModel, onOpen: (Place) -> Unit) {
             else -> {
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = 150.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     modifier = Modifier.fillMaxSize(),
                 ) {
-                    items(sorted, key = { it.id }) { place -> PlaceCard(place) { onOpen(place) } }
+                    items(sorted, key = { it.id }) { place -> AnimItem { PlaceCard(place) { onOpen(place) } } }
                 }
             }
         }
@@ -133,9 +128,9 @@ private fun PlaceCard(place: Place, onClick: () -> Unit) {
     val context = LocalContext.current
     Column(
         Modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(CB.card)
-            .clickable { onClick() },
+            .clickable(role = androidx.compose.ui.semantics.Role.Button) { onClick() },
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(4f / 3f).background(CB.card)) {
             if (place.photo.isNotEmpty()) {
@@ -158,21 +153,15 @@ private fun PlaceCard(place: Place, onClick: () -> Unit) {
                 )
             }
             val url = Directions.url(place.name, place.address, place.latitude, place.longitude)
-            Text(
-                "➤ Directions",
-                color = CB.text,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier
+            IconLabel(R.drawable.sym_navigation, "Directions", color = CB.text, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier
                     .align(Alignment.TopStart)
                     .padding(6.dp)
                     .clip(RoundedCornerShape(50))
                     .background(Color.Black.copy(alpha = 0.55f))
                     .clickable { openDirections(context, url) }
-                    .padding(horizontal = 7.dp, vertical = 4.dp),
-            )
+                    .padding(horizontal = 7.dp, vertical = 4.dp))
         }
-        Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(place.name, color = CB.text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1)
             val parts = ArrayList<String>()
             if (place.type.isNotEmpty()) parts.add(place.type)
@@ -245,7 +234,7 @@ fun PlaceDetailScreen(
     Column(Modifier.fillMaxSize().background(CB.background)) {
         TopAppBar(
             navigationIcon = {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = CB.text) }
+                IconButton(onClick = onBack) { SymIcon(R.drawable.sym_arrow_back, contentDescription = "Back", tint = CB.text) }
             },
             title = { Text(place.name, fontWeight = FontWeight.Bold, maxLines = 1) },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = CB.background, titleContentColor = CB.text),
@@ -270,7 +259,7 @@ fun PlaceDetailScreen(
             val visitors = detail?.visitors ?: place.visitors
             if (visitors > 0) bits.add("$visitors here")
             Text(bits.joinToString(" · "), color = CB.muted)
-            detail?.address?.takeIf { it.isNotEmpty() }?.let { Text("📍 $it", color = CB.muted) }
+            detail?.address?.takeIf { it.isNotEmpty() }?.let { IconLabel(R.drawable.sym_location_on, "$it", color = CB.muted) }
             Button(
                 onClick = { openDirections(context, directionsURL) },
                 colors = ButtonDefaults.buttonColors(containerColor = CB.blue, contentColor = CB.ink),
@@ -281,7 +270,7 @@ fun PlaceDetailScreen(
                 val lines = listOf(d.description, d.summary).filter { it.isNotEmpty() }
                 if (lines.isNotEmpty() || d.campus || d.darkroom || d.visits > 0) {
                     Column(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(CB.card).padding(12.dp),
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(CB.card).padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         for (line in lines) Text(line, color = CB.text, fontSize = 14.sp)
@@ -296,22 +285,24 @@ fun PlaceDetailScreen(
                     Text("Here now", color = CB.text, fontWeight = FontWeight.Bold)
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(d.people, key = { it.id }) { person ->
+                            AnimItem {
                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Box(Modifier.size(46.dp).clip(CircleShape)) {
                                     RemoteImage(person.photo, modifier = Modifier.size(46.dp).clip(CircleShape), eyeSize = 18)
                                 }
                                 person.age?.let { Text(it.toString(), color = CB.muted, fontSize = 10.sp) }
                             }
+                            }
                         }
                     }
                 }
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(CB.card).padding(12.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(CB.card).padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(if (aiMode) "Ask AI" else "Place chat", color = CB.text, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                        Chip(if (aiMode) "✨ AI on" else "✨ Ask AI", aiMode) {
+                        Chip(if (aiMode) "AI on" else "Ask AI", aiMode) {
                             aiMode = !aiMode
                             if (aiMode && aiTurns.isEmpty() && !aiLoading) {
                                 val prompt = "Summarize this venue for me: what kind of place it is, who goes there, and anything useful to know."

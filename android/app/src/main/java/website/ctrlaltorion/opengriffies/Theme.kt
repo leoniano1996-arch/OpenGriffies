@@ -42,8 +42,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.ui.graphics.ColorFilter
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
@@ -186,6 +184,27 @@ private fun OpenGriffiesMaterialTheme(content: @Composable () -> Unit) {
             onSurfaceVariant = CB.muted,
             outline = CB.line,
             error = CB.danger,
+            primaryContainer = Color(0xFF1D3540),
+            onPrimaryContainer = CB.blue,
+            secondary = CB.blue,
+            onSecondary = CB.ink,
+            secondaryContainer = Color(0xFF263033),
+            onSecondaryContainer = CB.text,
+            tertiary = CB.blue,
+            outlineVariant = CB.line,
+            surfaceContainerLowest = CB.background,
+            surfaceContainerLow = Color(0xFF121212),
+            surfaceContainer = CB.card,
+            surfaceContainerHigh = Color(0xFF202124),
+            surfaceContainerHighest = Color(0xFF2A2B2E),
+            surfaceTint = Color.Transparent,
+        ),
+        shapes = androidx.compose.material3.Shapes(
+            extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+            small = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+            medium = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+            large = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+            extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
         ),
         content = content,
     )
@@ -327,8 +346,8 @@ fun RemoteImage(
             )
         } else {
             Box(Modifier.fillMaxSize().background(CB.card), contentAlignment = Alignment.Center) {
-                Icon(
-                    Icons.Default.Person,
+                SymIcon(
+                    R.drawable.sym_person,
                     contentDescription = null,
                     tint = CB.muted.copy(alpha = 0.55f),
                     modifier = Modifier.fillMaxSize(0.55f),
@@ -345,8 +364,8 @@ fun RemoteImage(
                     .clickable { revealed = true },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    EyeGlyph,
+                SymIcon(
+                    R.drawable.sym_visibility,
                     contentDescription = "Show photo",
                     tint = CB.ink,
                     modifier = Modifier.size((eyeSize * 0.62f).dp),

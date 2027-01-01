@@ -15,18 +15,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -76,12 +71,12 @@ fun BlockedPairsScreen(model: AppModel, onBack: () -> Unit, onOpenProfile: (Card
     Column(Modifier.fillMaxSize().background(CB.background)) {
         TopAppBar(
             navigationIcon = {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = CB.text) }
+                IconButton(onClick = onBack) { SymIcon(R.drawable.sym_arrow_back, contentDescription = "Back", tint = CB.text) }
             },
             title = { Text("Blocked pairs", fontWeight = FontWeight.Bold) },
             actions = {
                 IconButton(onClick = { scope.launch { model.loadBlockedPairs() } }) {
-                    Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = CB.blue)
+                    SymIcon(R.drawable.sym_refresh, contentDescription = "Refresh", tint = CB.text)
                 }
             },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = CB.background, titleContentColor = CB.text),
@@ -105,7 +100,7 @@ fun BlockedPairsScreen(model: AppModel, onBack: () -> Unit, onOpenProfile: (Card
                     "Profile info is pulled with the anonymous profile or any linked account that can still see it. Tap a loaded profile to open it.",
                     color = CB.muted,
                     fontSize = 12.sp,
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(CB.card).padding(14.dp),
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(CB.card).padding(14.dp),
                 )
             }
             model.blockedPairsWarning?.let { warning ->
@@ -114,14 +109,14 @@ fun BlockedPairsScreen(model: AppModel, onBack: () -> Unit, onOpenProfile: (Card
                         warning,
                         color = CB.muted,
                         fontSize = 13.sp,
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(CB.card).padding(14.dp),
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(CB.card).padding(14.dp),
                     )
                 }
             }
             if (!model.hasAnonymousBurner && items.isNotEmpty()) {
                 item {
                     Column(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(CB.card).padding(14.dp),
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(CB.card).padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text("Anonymous burner needed", color = CB.text, fontWeight = FontWeight.Bold)
@@ -154,11 +149,13 @@ fun BlockedPairsScreen(model: AppModel, onBack: () -> Unit, onOpenProfile: (Card
                         color = CB.text,
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp,
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(CB.card).padding(14.dp),
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(CB.card).padding(14.dp),
                     )
                 }
                 items(items, key = { it.userId }) { pair ->
+                    AnimItem {
                     BlockedPairRow(pair, accent = model.accountColor(pair.accountKey)) { if (pair.profile != null) onOpenProfile(model.cardForBlockedPair(pair)) }
+                    }
                 }
             }
         }
@@ -171,7 +168,7 @@ private fun BlockedPairRow(pair: BlockedPairProfile, accent: androidx.compose.ui
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(CB.card)
             .then(if (profile != null) Modifier.clickable { onOpen() } else Modifier)
             .padding(12.dp),
@@ -218,7 +215,10 @@ private fun BlockedPairRow(pair: BlockedPairProfile, accent: androidx.compose.ui
             }
             Text("UID: ${pair.userId}", color = CB.muted, fontSize = 11.sp)
             if (profile != null) {
-                Text("Tap to open profile ›", color = accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Tap to open profile", color = accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                SymIcon(R.drawable.sym_chevron_right, tint = accent, modifier = Modifier.size(16.dp))
+            }
             }
         }
     }

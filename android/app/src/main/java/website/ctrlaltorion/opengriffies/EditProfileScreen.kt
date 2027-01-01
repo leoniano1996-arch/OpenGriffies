@@ -20,20 +20,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -188,7 +181,7 @@ fun EditProfileScreen(model: AppModel, accountKey: String? = null, onBack: () ->
     Column(Modifier.fillMaxSize().background(CB.background)) {
         TopAppBar(
             navigationIcon = {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = CB.text) }
+                IconButton(onClick = onBack) { SymIcon(R.drawable.sym_arrow_back, contentDescription = "Back", tint = CB.text) }
             },
             title = { Text("Sniffies profile", fontWeight = FontWeight.Bold) },
             actions = {
@@ -219,7 +212,7 @@ fun EditProfileScreen(model: AppModel, accountKey: String? = null, onBack: () ->
                 Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = CB.blue) }
             } else if (original != null) {
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(CB.card).padding(12.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(CB.card).padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text("Photos", color = CB.text, fontWeight = FontWeight.Bold)
@@ -235,13 +228,14 @@ fun EditProfileScreen(model: AppModel, accountKey: String? = null, onBack: () ->
                                 },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(if (photoBusy) "…" else "＋", color = CB.blue, fontSize = 28.sp)
+                            if (photoBusy) Text("…", color = CB.blue, fontSize = 28.sp) else SymIcon(R.drawable.sym_add, tint = CB.blue, modifier = Modifier.size(28.dp))
                         }
                         LazyColumn(
                             modifier = Modifier.heightIn(max = 220.dp).weight(1f),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             items(photos, key = { it.path }) { photo ->
+                                AnimItem {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Box(Modifier.size(64.dp).clip(RoundedCornerShape(10.dp)).clickable { deleting = photo }) {
                                         AsyncImage(
@@ -251,7 +245,7 @@ fun EditProfileScreen(model: AppModel, accountKey: String? = null, onBack: () ->
                                             modifier = Modifier.fillMaxSize(),
                                         )
                                         if (photo.isPrimary) {
-                                            Text("★", color = CB.ink, fontSize = 12.sp, modifier = Modifier.align(Alignment.TopStart).padding(3.dp).clip(RoundedCornerShape(50)).background(CB.blue).padding(horizontal = 4.dp))
+                                            SymIcon(R.drawable.sym_star, tint = CB.ink, modifier = Modifier.align(Alignment.TopStart).padding(3.dp).size(20.dp).clip(RoundedCornerShape(50)).background(CB.blue).padding(3.dp))
                                         }
                                         if (photo.pending) {
                                             Text("In review", color = CB.text, fontSize = 9.sp, modifier = Modifier.align(Alignment.BottomCenter).background(CB.background.copy(alpha = 0.7f)).padding(horizontal = 4.dp, vertical = 1.dp))
@@ -265,6 +259,7 @@ fun EditProfileScreen(model: AppModel, accountKey: String? = null, onBack: () ->
                                         }
                                         TextButton(onClick = { deleting = photo }, enabled = !photoBusy) { Text("Remove", color = CB.danger, fontSize = 12.sp) }
                                     }
+                                }
                                 }
                             }
                         }
@@ -280,7 +275,7 @@ fun EditProfileScreen(model: AppModel, accountKey: String? = null, onBack: () ->
                 }
 
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(CB.card).padding(12.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(CB.card).padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text("About me", color = CB.text, fontWeight = FontWeight.Bold)
@@ -300,7 +295,7 @@ fun EditProfileScreen(model: AppModel, accountKey: String? = null, onBack: () ->
 
                 for (section in SniffiesField.sections) {
                     Column(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(CB.card).padding(12.dp),
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(CB.card).padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         Text(section, color = CB.text, fontWeight = FontWeight.Bold)
@@ -324,13 +319,9 @@ fun EditProfileScreen(model: AppModel, accountKey: String? = null, onBack: () ->
                                     maxLines = 2,
                                 )
                                 if (value.isSet) {
-                                    Text(
-                                        if (shown) "👁" else "🚫",
-                                        fontSize = 16.sp,
-                                        modifier = Modifier.clickable {
+                                    SymIcon(if (shown) R.drawable.sym_visibility else R.drawable.sym_visibility_off, tint = CB.muted, modifier = Modifier.clickable {
                                             visible = visible + (field.key to !shown)
-                                        },
-                                    )
+                                        }.clip(androidx.compose.foundation.shape.CircleShape).padding(6.dp).size(20.dp))
                                 }
                             }
                         }
@@ -506,6 +497,6 @@ private fun OptionRow(label: String, selected: Boolean, enabled: Boolean = true,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, color = if (enabled) CB.text else CB.muted, modifier = Modifier.weight(1f))
-        if (selected) Text("✓", color = CB.blue, fontWeight = FontWeight.Bold)
+        if (selected) SymIcon(R.drawable.sym_check, tint = CB.blue, modifier = Modifier.size(20.dp))
     }
 }

@@ -1,4 +1,5 @@
 package website.ctrlaltorion.opengriffies
+import androidx.compose.foundation.layout.size
 
 import android.annotation.SuppressLint
 import android.content.Intent
@@ -16,16 +17,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -109,7 +106,7 @@ fun ProfileSpotScreen(spot: ProfileSpot, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().background(CB.background)) {
         TopAppBar(
             navigationIcon = {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = CB.text) }
+                IconButton(onClick = onBack) { SymIcon(R.drawable.sym_arrow_back, contentDescription = "Back", tint = CB.text) }
             },
             title = { Text("Location", fontWeight = FontWeight.Bold) },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = CB.background, titleContentColor = CB.text),
@@ -121,14 +118,14 @@ fun ProfileSpotScreen(spot: ProfileSpot, onBack: () -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(spot.name, color = CB.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 Units.miles(spot.distanceMiles)?.let {
-                    Text("📍 $it away", color = CB.blue, fontWeight = FontWeight.SemiBold)
+                    IconLabel(R.drawable.sym_location_on, "$it away", color = CB.blue, fontWeight = FontWeight.SemiBold)
                 }
                 if (spot.neighborhood.isNotEmpty()) {
-                    Text("📍 ${spot.neighborhood}", color = CB.muted, fontSize = 14.sp)
+                    IconLabel(R.drawable.sym_location_on, spot.neighborhood.toString(), color = CB.muted, fontSize = 14.sp)
                 }
             }
             Box(
-                Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(12.dp)).background(CB.card),
+                Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(18.dp)).background(CB.card),
                 contentAlignment = Alignment.Center,
             ) {
                 val point = coordinate
@@ -153,7 +150,7 @@ fun ProfileSpotScreen(spot: ProfileSpot, onBack: () -> Unit) {
                     CircularProgressIndicator(color = CB.blue)
                 } else {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(20.dp)) {
-                        Text("📍", fontSize = 26.sp)
+                        SymIcon(R.drawable.sym_location_on, tint = CB.text, modifier = Modifier.size(28.dp))
                         Text(
                             note ?: "No location to show.",
                             color = CB.muted,
@@ -165,7 +162,7 @@ fun ProfileSpotScreen(spot: ProfileSpot, onBack: () -> Unit) {
             }
             coordinate?.let { point ->
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(CB.card).padding(12.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(CB.card).padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text("Coordinates", color = CB.muted, fontSize = 11.sp)

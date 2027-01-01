@@ -47,14 +47,11 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -116,7 +113,7 @@ fun PhotoViewerDialog(urls: List<String>, respectsPrivacy: Boolean = false, onCl
                 onClick = onClose,
                 modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
             ) {
-                Icon(Icons.Default.Close, contentDescription = "Close photo", tint = Color.White)
+                SymIcon(R.drawable.sym_close, contentDescription = "Close photo", tint = Color.White)
             }
         }
     }
@@ -135,18 +132,20 @@ fun ChatPhotoGalleryDialog(photos: List<Message>, onClose: () -> Unit) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("Chat photos", color = CB.text, fontWeight = FontWeight.Bold)
                 IconButton(onClick = onClose) {
-                    Icon(Icons.Default.Close, contentDescription = "Close chat photos", tint = CB.text)
+                    SymIcon(R.drawable.sym_close, contentDescription = "Close chat photos", tint = CB.text)
                 }
             }
             if (photos.isEmpty()) Text("No chat photos available.", color = CB.muted)
             LazyVerticalGrid(columns = GridCells.Adaptive(96.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 itemsIndexed(photos, key = { _, photo -> photo.id }) { index, photo ->
+                    AnimItem {
                     RemoteImage(
                         photo.image,
                         modifier = Modifier.aspectRatio(1f).background(CB.card)
                             .semantics { contentDescription = "Chat photo ${index + 1}" },
                         onTap = { selectedId = photo.id },
                     )
+                    }
                 }
             }
         }
@@ -207,6 +206,7 @@ fun PhotoDrawerDialog(
                     modifier = Modifier.weight(1f),
                 ) {
                     itemsIndexed(photos, key = { _, photo -> photo.id }) { index, photo ->
+                        AnimItem {
                         val label = stringResource(R.string.saved_photo_accessibility, index + 1, photo.source.label)
                         val sendLabel = stringResource(R.string.send_saved_photo_accessibility)
                         Box(
@@ -235,6 +235,7 @@ fun PhotoDrawerDialog(
                                 modifier = Modifier.fillMaxSize(),
                             )
                             Box(Modifier.align(Alignment.TopStart).padding(4.dp)) { SourceTag(photo.source) }
+                        }
                         }
                     }
                 }

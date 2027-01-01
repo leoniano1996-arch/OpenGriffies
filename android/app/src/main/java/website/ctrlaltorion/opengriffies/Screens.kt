@@ -1,4 +1,5 @@
 package website.ctrlaltorion.opengriffies
+import androidx.compose.animation.animateContentSize
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -37,28 +38,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.List
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -140,6 +130,7 @@ fun WarningBanner(lines: List<String>) {
     if (lines.isEmpty()) return
     Column(
         Modifier
+            .animateContentSize()
             .padding(horizontal = 8.dp, vertical = 4.dp)
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
@@ -148,7 +139,7 @@ fun WarningBanner(lines: List<String>) {
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         for (line in lines) {
-            Text("⚠ $line", color = CB.blue, fontSize = 13.sp)
+            IconLabel(R.drawable.sym_warning, "$line", color = CB.blue, fontSize = 13.sp)
         }
     }
 }
@@ -181,7 +172,7 @@ fun IndividualAIToggle(model: AppModel, conversationId: String?) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text("✨", fontSize = 10.sp)
+        SymIcon(R.drawable.sym_auto_awesome, tint = if (on) CB.ink else CB.muted, modifier = Modifier.size(12.dp))
         Text(
             if (on) "AI On" else "AI Off",
             color = if (on) CB.ink else CB.muted,
@@ -304,7 +295,7 @@ fun SignInCard(model: AppModel, source: Source, onEditProfile: (() -> Unit)? = n
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(CB.card)
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -644,7 +635,7 @@ fun AnonymousSetupDialog(
                 status,
                 color = if (checking) CB.blue else CB.muted,
                 fontSize = 12.sp,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             )
             AndroidView(
                 factory = { ctx ->
@@ -770,18 +761,19 @@ fun GridScreen(
             actions = {
                 if (showScrollToTop) {
                     IconButton(onClick = scrollToTop) {
-                        Icon(painterResource(R.drawable.ic_scroll_newest), contentDescription = stringResource(R.string.nearby_scroll_top), tint = CB.blue)
+                        Icon(painterResource(R.drawable.ic_scroll_newest), contentDescription = stringResource(R.string.nearby_scroll_top), tint = CB.text)
                     }
                 }
                 Box {
                     IconButton(onClick = { locationMenu = true }) {
-                        Text(
+                        SymIcon(
                             when (model.locationMode) {
-                                LocationMode.home -> "📍"
-                                LocationMode.pin -> "📌"
-                                LocationMode.live -> "🛰"
+                                LocationMode.home -> R.drawable.sym_location_on
+                                LocationMode.pin -> R.drawable.sym_pin_drop
+                                LocationMode.live -> R.drawable.sym_my_location
                             },
-                            fontSize = 18.sp,
+                            contentDescription = "Location",
+                            tint = CB.text,
                         )
                     }
                     DropdownMenu(expanded = locationMenu, onDismissRequest = { locationMenu = false }) {
@@ -812,7 +804,7 @@ fun GridScreen(
                 }
                 IconButton(onClick = onViews) {
                     Box {
-                        Text("🔥", fontSize = 17.sp)
+                        SymIcon(R.drawable.sym_local_fire_department, contentDescription = "Recent views", tint = CB.text)
                         val total = model.grindrViews?.total ?: 0
                         if (total > 0) {
                             Text(
@@ -827,7 +819,7 @@ fun GridScreen(
                 }
                 IconButton(onClick = onHarem) {
                     Box {
-                        Text("♥", color = CB.danger, fontSize = 18.sp)
+                        SymIcon(R.drawable.sym_favorite, tint = CB.danger)
                         if (model.harem.isNotEmpty()) {
                             Text(
                                 model.harem.size.toString(),
@@ -841,7 +833,7 @@ fun GridScreen(
                 }
                 IconButton(onClick = onFilters) {
                     Box {
-                        Text("⚙", color = CB.blue, fontSize = 18.sp)
+                        SymIcon(R.drawable.sym_tune, contentDescription = "Filters", tint = CB.text)
                         if (model.filters.count > 0) {
                             Text(
                                 model.filters.count.toString(),
@@ -854,7 +846,7 @@ fun GridScreen(
                     }
                 }
                 IconButton(onClick = { model.refreshGrid() }) {
-                    Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.nearby_refresh), tint = CB.blue)
+                    SymIcon(R.drawable.sym_refresh, contentDescription = stringResource(R.string.nearby_refresh), tint = CB.text)
                 }
                 AboutInfoButton()
             },
@@ -912,16 +904,18 @@ fun GridScreen(
                 androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
                     state = gridState,
                     columns = androidx.compose.foundation.lazy.grid.GridCells.Adaptive(minSize = 110.dp),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                    contentPadding = PaddingValues(2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     items(shown, key = { it.id }) { card ->
+                        AnimItem {
                         val accent = if (card.source == Source.grindr) {
                             model.accountColor("grindr")
                         } else model.accountColor(card.accountKey)
                         CardCell(card, accent = accent) { onOpen(card) }
+                        }
                     }
                 }
             }
@@ -945,7 +939,7 @@ fun CardCell(card: Card, accent: Color? = null, onClick: () -> Unit) {
     Box(
         Modifier
             .aspectRatio(1f)
-            .clip(RoundedCornerShape(2.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(CB.card)
             .onFocusChanged { focused = it.isFocused }
             .clickable(role = Role.Button, onClick = onClick)
@@ -1006,7 +1000,7 @@ fun CardCell(card: Card, accent: Color? = null, onClick: () -> Unit) {
             )
         }
         if (focused) {
-            Box(Modifier.matchParentSize().border(3.dp, CB.blue, RoundedCornerShape(2.dp)))
+            Box(Modifier.matchParentSize().border(3.dp, CB.blue, RoundedCornerShape(16.dp)))
         }
     }
 }
@@ -1054,19 +1048,19 @@ fun ChatsScreen(model: AppModel, onOpen: (Conversation) -> Unit, onOpenProfile: 
             actions = {
                 if (list.size > 12) {
                     IconButton(onClick = scrollToTop) {
-                        Icon(painterResource(R.drawable.ic_scroll_newest), contentDescription = stringResource(R.string.inbox_scroll_top), tint = CB.blue)
+                        Icon(painterResource(R.drawable.ic_scroll_newest), contentDescription = stringResource(R.string.inbox_scroll_top), tint = CB.text)
                     }
                 }
                 Box {
                     IconButton(onClick = { showFilters = true }, modifier = Modifier.semantics { stateDescription = filterLabel }) {
-                        Icon(Icons.Default.List, contentDescription = stringResource(R.string.inbox_filter), tint = CB.blue)
+                        SymIcon(R.drawable.sym_filter_list, contentDescription = stringResource(R.string.inbox_filter), tint = CB.text)
                     }
                     DropdownMenu(expanded = showFilters, onDismissRequest = { showFilters = false }) {
                         InboxFilter.entries.forEach { option ->
                             DropdownMenuItem(
                                 text = { Text(stringResource(option.label)) },
                                 trailingIcon = if (option == filter) {
-                                    { Icon(Icons.Default.Check, contentDescription = null) }
+                                    { SymIcon(R.drawable.sym_check, contentDescription = null) }
                                 } else null,
                                 onClick = { filter = option; showFilters = false },
                             )
@@ -1076,7 +1070,7 @@ fun ChatsScreen(model: AppModel, onOpen: (Conversation) -> Unit, onOpenProfile: 
                             DropdownMenuItem(
                                 text = { Text("All accounts") },
                                 trailingIcon = if (accountFilter == null) {
-                                    { Icon(Icons.Default.Check, contentDescription = null) }
+                                    { SymIcon(R.drawable.sym_check, contentDescription = null) }
                                 } else null,
                                 onClick = { accountFilter = null; showFilters = false },
                             )
@@ -1093,7 +1087,7 @@ fun ChatsScreen(model: AppModel, onOpen: (Conversation) -> Unit, onOpenProfile: 
                                         }
                                     },
                                     trailingIcon = if (accountFilter == acc.key) {
-                                        { Icon(Icons.Default.Check, contentDescription = null) }
+                                        { SymIcon(R.drawable.sym_check, contentDescription = null) }
                                     } else null,
                                     onClick = { accountFilter = acc.key; showFilters = false },
                                 )
@@ -1102,7 +1096,7 @@ fun ChatsScreen(model: AppModel, onOpen: (Conversation) -> Unit, onOpenProfile: 
                     }
                 }
                 IconButton(onClick = { model.refreshChats() }, enabled = !model.loadingChats) {
-                    Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.inbox_refresh), tint = CB.blue)
+                    SymIcon(R.drawable.sym_refresh, contentDescription = stringResource(R.string.inbox_refresh), tint = CB.text)
                 }
                 AboutInfoButton()
             },
@@ -1113,7 +1107,7 @@ fun ChatsScreen(model: AppModel, onOpen: (Conversation) -> Unit, onOpenProfile: 
                 value = chatQuery,
                 onValueChange = { chatQuery = it },
                 placeholder = "Search chats by name or message",
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             )
         }
         when {
@@ -1153,8 +1147,9 @@ fun ChatsScreen(model: AppModel, onOpen: (Conversation) -> Unit, onOpenProfile: 
                 }
             }
             else -> {
-                LazyColumn(Modifier.fillMaxSize().focusGroup(), state = listState) {
+                LazyColumn(Modifier.fillMaxSize().focusGroup(), state = listState, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     items(list, key = { "${it.source}:${it.accountKey}:${it.conversationId}" }) { convo ->
+                        AnimItem {
                         val pinKey = model.inboxPinKey(convo)
                         val pinned = pinKey?.let(pins::contains) == true
                         val rowAccent = if (convo.source == Source.grindr) {
@@ -1172,6 +1167,7 @@ fun ChatsScreen(model: AppModel, onOpen: (Conversation) -> Unit, onOpenProfile: 
                             onClick = { onOpen(convo) },
                             onOpenProfile = { onOpenProfile(model.cardFor(convo)) },
                         )
+                        }
                     }
                 }
             }
@@ -1213,13 +1209,18 @@ private fun ConversationRow(
     val profileLabel = stringResource(R.string.inbox_open_profile, displayName)
     val title = if (convo.name.isNotEmpty() && convo.age != null) "${convo.name}, ${convo.age}" else displayName
     // Sibling click targets give keyboards and screen readers distinct profile and chat actions.
+    val rowBackground by androidx.compose.animation.animateColorAsState(
+        if (pinned) CB.card else CB.background,
+        label = "conversationBackground",
+    )
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(rowBackground).padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             Modifier
-                .then(if (profileFocused) Modifier.border(2.dp, CB.blue, RoundedCornerShape(8.dp)) else Modifier)
+                .then(if (profileFocused) Modifier.border(2.dp, CB.blue, RoundedCornerShape(12.dp)) else Modifier)
+                .clip(RoundedCornerShape(12.dp))
                 .onFocusChanged { profileFocused = it.isFocused }
                 .clickable(role = Role.Button, onClick = onOpenProfile)
                 .semantics { contentDescription = profileLabel }
@@ -1229,11 +1230,12 @@ private fun ConversationRow(
         }
         Column(
             Modifier.weight(1f)
-                .then(if (chatFocused) Modifier.border(2.dp, CB.blue, RoundedCornerShape(8.dp)) else Modifier)
+                .then(if (chatFocused) Modifier.border(2.dp, CB.blue, RoundedCornerShape(12.dp)) else Modifier)
+                .clip(RoundedCornerShape(12.dp))
                 .onFocusChanged { chatFocused = it.isFocused }
                 .clickable(role = Role.Button, onClick = onClick)
                 .semantics { if (chatState != null) stateDescription = chatState }
-                .padding(start = 4.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                .padding(start = 4.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1286,7 +1288,7 @@ private fun ConversationRow(
                         .then(if (optionsFocused) Modifier.border(2.dp, CB.blue, CircleShape) else Modifier)
                         .onFocusChanged { optionsFocused = it.isFocused },
                 ) {
-                    Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.inbox_chat_options, displayName), tint = CB.blue)
+                    SymIcon(R.drawable.sym_more_vert, contentDescription = stringResource(R.string.inbox_chat_options, displayName), tint = CB.muted)
                 }
                 DropdownMenu(expanded = showOptions, onDismissRequest = { showOptions = false }) {
                     DropdownMenuItem(
@@ -1455,7 +1457,7 @@ fun ChatScreen(
         TopAppBar(
             navigationIcon = {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = CB.text)
+                    SymIcon(R.drawable.sym_arrow_back, contentDescription = "Back", tint = CB.text)
                 }
             },
             title = {
@@ -1495,7 +1497,7 @@ fun ChatScreen(
                 value = messageQuery,
                 onValueChange = { messageQuery = it },
                 placeholder = "Search in this chat",
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             )
             if (messageNeedle.isNotEmpty()) {
                 Text(
@@ -1527,12 +1529,14 @@ fun ChatScreen(
                         }
                     }
                     items(shownMessages, key = { it.id }) { message ->
+                        AnimItem {
                         Bubble(
                             message, seen = message.id == theirReadId, accent = chatAccent,
                             onOpenPhoto = { if (message.image.isNotEmpty()) onOpenPhoto(message.image) },
                             onOpenProfile = onOpenProfile,
                             cardForRef = { model.cardForRef(it) },
                         )
+                        }
                     }
                 }
             }
@@ -1560,12 +1564,7 @@ fun ChatScreen(
                         .padding(horizontal = 12.dp, vertical = 6.dp)
                         .semantics { contentDescription = "Sending account. Tap to switch." },
                 ) {
-                    Text(
-                        "Sending as ${model.accountShortName(accountKey)}  ⇄",
-                        color = CB.ink,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
+                    IconLabel(R.drawable.sym_swap_vert, "Sending as ${model.accountShortName(accountKey)}", color = CB.ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
                 Text("Tap to switch account", color = CB.muted, fontSize = 11.sp)
             }
@@ -1579,7 +1578,7 @@ fun ChatScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             IconButton(onClick = { showDrawer = true }, enabled = !sending) {
-                Icon(PhotoGlyph, contentDescription = "Photos", tint = chatAccent, modifier = Modifier.size(24.dp))
+                SymIcon(R.drawable.sym_image, contentDescription = "Photos", tint = chatAccent, modifier = Modifier.size(24.dp))
             }
             if (albumAccount != null) {
                 TextButton(onClick = { showAlbumShare = true }, enabled = !sending) { Text("Albums", color = chatAccent) }
@@ -1671,10 +1670,10 @@ fun Bubble(
             } else if (text.isNullOrEmpty() && message.at != null) {
                 // A photo message whose file could not be read: keep a small icon row.
                 Box(
-                    Modifier.size(150.dp).clip(RoundedCornerShape(14.dp)).background(CB.card),
+                    Modifier.size(150.dp).clip(RoundedCornerShape(18.dp)).background(CB.card),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(PhotoGlyph, contentDescription = "Photo", tint = CB.muted, modifier = Modifier.size(36.dp))
+                    SymIcon(R.drawable.sym_image, contentDescription = "Photo", tint = CB.muted, modifier = Modifier.size(36.dp))
                 }
             }
             if (!text.isNullOrEmpty()) {

@@ -24,21 +24,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -108,8 +101,8 @@ fun CommunityScreen(
         TopAppBar(
             title = { Text("Community", fontWeight = FontWeight.Bold) },
             actions = {
-                IconButton(onClick = { onOpenHarem() }) { Icon(Icons.Default.Favorite, contentDescription = "Harem", tint = CB.danger) }
-                IconButton(onClick = { model.refreshCommunity() }) { Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = CB.blue) }
+                IconButton(onClick = { onOpenHarem() }) { SymIcon(R.drawable.sym_favorite_fill, contentDescription = "Harem", tint = CB.danger) }
+                IconButton(onClick = { model.refreshCommunity() }) { SymIcon(R.drawable.sym_refresh, contentDescription = "Refresh", tint = CB.text) }
                 AboutInfoButton()
             },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = CB.background, titleContentColor = CB.text),
@@ -135,16 +128,18 @@ fun CommunityScreen(
                     LazyColumn(
                         state = listState,
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         items(model.communityPosts, key = { it.id }) { post ->
+                            AnimItem {
                             CommunityRow(
                                 model = model,
                                 post = post,
                                 onOpenCard = { onOpenProfile(it) },
                                 onOpenImage = { if (post.image.isNotEmpty()) onOpenPhoto(post.image) },
                             )
+                            }
                         }
                     }
                 }
@@ -161,13 +156,13 @@ fun CommunityScreen(
             )
         }
         Row(
-            Modifier.fillMaxWidth().background(CB.background).padding(horizontal = 10.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth().background(CB.background).padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             IconButton(onClick = { showDrawer = true }, enabled = !sending && canSend) {
-                Icon(
-                    PhotoGlyph,
+                SymIcon(
+                    R.drawable.sym_image,
                     contentDescription = "Photos",
                     tint = if (canSend) CB.blue else CB.muted.copy(alpha = 0.5f),
                     modifier = Modifier.size(24.dp),
@@ -235,7 +230,7 @@ private fun CommunityRow(
     val openProfile = { onOpenCard(model.cardFor(post)) }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (post.mine) Arrangement.End else Arrangement.Start) {
         if (!post.mine) {
-            Box(Modifier.size(38.dp).clickable { openProfile() }) {
+            Box(Modifier.size(38.dp).clip(CircleShape).clickable { openProfile() }) {
                 RemoteImage(post.photo, modifier = Modifier.size(38.dp).clip(CircleShape), privacy = true, eyeSize = 18, seed = post.author, onTap = openProfile)
             }
         }
@@ -259,9 +254,9 @@ private fun CommunityRow(
                     color = if (post.mine) CB.ink else CB.text,
                     fontSize = 14.sp,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(if (post.mine) RoundedCornerShape(20.dp, 20.dp, 6.dp, 20.dp) else RoundedCornerShape(6.dp, 20.dp, 20.dp, 20.dp))
                         .background(if (post.mine) myColor else CB.card)
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
                 )
             } else if (post.deleted) {
                 Text(if (post.mine) "You removed a post" else "Removed", color = CB.muted, fontSize = 12.sp)
@@ -274,14 +269,14 @@ private fun CommunityRow(
         if (!post.mine) {
             Column(Modifier.padding(start = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 IconButton(onClick = { scope.launch { model.toggleHarem(model.cardFor(post), null) } }) {
-                    Icon(
-                        if (hared) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                    SymIcon(
+                        if (hared) R.drawable.sym_favorite_fill else R.drawable.sym_favorite,
                         contentDescription = if (hared) "Remove from Harem" else "Add to Harem",
                         tint = if (hared) CB.danger else CB.muted,
                     )
                 }
                 Box {
-                    IconButton(onClick = { menu = true }) { Text("⋮", color = CB.muted, fontSize = 20.sp) }
+                    IconButton(onClick = { menu = true }) { SymIcon(R.drawable.sym_more_vert, tint = CB.muted) }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         DropdownMenuItem(
                             text = { Text("Open profile") },

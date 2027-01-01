@@ -20,17 +20,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -145,8 +140,8 @@ fun AccountsScreen(
     }
 
     Column(
-        Modifier.fillMaxSize().background(CB.background).verticalScroll(rememberScrollState()).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        Modifier.fillMaxSize().background(CB.background).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Accounts", color = CB.text, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
@@ -287,7 +282,7 @@ fun AccountsScreen(
                                     .background(Color.Black.copy(alpha = 0.7f))
                                     .clickable { model.removeDefaultPhoto(path) },
                                 contentAlignment = Alignment.Center,
-                            ) { Text("×", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+                            ) { SymIcon(R.drawable.sym_close, tint = Color.White, modifier = Modifier.size(14.dp)) }
                         }
                     }
                 }
@@ -804,10 +799,10 @@ private fun AddSniffiesAccountForm(model: AppModel) {
 @Composable
 private fun Card(title: String, content: @Composable () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(CB.card).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(CB.card).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(title, color = CB.text, fontWeight = FontWeight.Bold)
+        Text(title, color = CB.text, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
         content()
     }
 }

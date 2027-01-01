@@ -24,19 +24,13 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -72,7 +66,7 @@ fun HaremScreen(model: AppModel, onBack: () -> Unit, onOpen: (HaremProfile) -> U
     Column(Modifier.fillMaxSize().background(CB.background)) {
         TopAppBar(
             navigationIcon = {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = CB.text) }
+                IconButton(onClick = onBack) { SymIcon(R.drawable.sym_arrow_back, contentDescription = "Back", tint = CB.text) }
             },
             title = { Text("Harem", fontWeight = FontWeight.Bold) },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = CB.background, titleContentColor = CB.text),
@@ -108,7 +102,9 @@ fun HaremScreen(model: AppModel, onBack: () -> Unit, onOpen: (HaremProfile) -> U
                 modifier = Modifier.fillMaxSize(),
             ) {
                 items(sorted, key = { it.id }) { item ->
+                    AnimItem {
                     HaremCell(model, item) { onOpen(item) }
+                    }
                 }
             }
         }
@@ -133,10 +129,10 @@ private fun HaremCell(model: AppModel, item: HaremProfile, onClick: () -> Unit) 
                 modifier = Modifier.fillMaxSize(),
             )
         } else {
-            Text("👤", fontSize = 36.sp, modifier = Modifier.align(Alignment.Center))
+            SymIcon(R.drawable.sym_person, tint = CB.muted, modifier = Modifier.align(Alignment.Center).size(36.dp))
         }
         Box(Modifier.align(Alignment.TopStart).padding(5.dp)) { SourceTag(item.source) }
-        Text("♥", color = CB.danger, fontSize = 14.sp, modifier = Modifier.align(Alignment.TopEnd).padding(5.dp))
+        SymIcon(R.drawable.sym_favorite_fill, tint = CB.danger, modifier = Modifier.align(Alignment.TopEnd).padding(5.dp).size(16.dp))
         val parts = ArrayList<String>()
         if (item.name.isNotEmpty()) parts.add(item.name)
         item.age?.let { parts.add(it.toString()) }
@@ -176,7 +172,7 @@ fun HaremProfileScreen(
     Column(Modifier.fillMaxSize().background(CB.background)) {
         TopAppBar(
             navigationIcon = {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = CB.text) }
+                IconButton(onClick = onBack) { SymIcon(R.drawable.sym_arrow_back, contentDescription = "Back", tint = CB.text) }
             },
             title = {
                 Text(
@@ -193,7 +189,7 @@ fun HaremProfileScreen(
             val photos = item.photos.mapNotNull { name -> File(model.haremPhotoPath(name)).takeIf { it.exists() } }
             if (photos.isEmpty()) {
                 Box(Modifier.fillMaxWidth().aspectRatio(4f / 5f).background(CB.card), contentAlignment = Alignment.Center) {
-                    Text("👤", fontSize = 64.sp)
+                    SymIcon(R.drawable.sym_person, tint = CB.muted, modifier = Modifier.size(64.dp))
                 }
             } else {
                 val pager = rememberPagerState(pageCount = { photos.size })
@@ -205,10 +201,10 @@ fun HaremProfileScreen(
                 heading,
                 style = LocalTextStyle.current.copy(color = CB.text, fontSize = 22.sp, fontWeight = FontWeight.Bold).onlineGlow(item.online),
             )
-            Units.miles(item.distanceMiles)?.let { Text("📍 $it", color = CB.muted) }
+            Units.miles(item.distanceMiles)?.let { IconLabel(R.drawable.sym_location_on, "$it", color = CB.muted) }
             if (item.blurb.isNotEmpty()) Text(item.blurb, color = CB.text)
             val saved = SimpleDateFormat("MMM d, h:mm a", Locale.US).format(Date(item.savedAt))
-            Text("♥ Saved $saved", color = CB.muted, fontSize = 12.sp)
+            IconLabel(R.drawable.sym_favorite, "Saved $saved", color = CB.muted, fontSize = 12.sp)
             for (row in item.stats) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                     Text(row.label, color = CB.muted, modifier = Modifier.weight(1f))

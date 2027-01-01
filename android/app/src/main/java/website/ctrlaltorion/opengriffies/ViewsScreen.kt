@@ -19,8 +19,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -28,7 +26,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -64,16 +61,16 @@ fun ViewsScreen(model: AppModel, onBack: () -> Unit, onOpenProfile: (Card) -> Un
     ) {
         TopAppBar(
             navigationIcon = {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = CB.text) }
+                IconButton(onClick = onBack) { SymIcon(R.drawable.sym_arrow_back, contentDescription = "Back", tint = CB.text) }
             },
             title = { Text("Recent views", fontWeight = FontWeight.Bold) },
             actions = {
                 if (showScrollToTop) {
                     IconButton(onClick = scrollToTop) {
-                        Icon(painterResource(R.drawable.ic_scroll_newest), contentDescription = stringResource(R.string.recent_views_scroll_top), tint = CB.blue)
+                        Icon(painterResource(R.drawable.ic_scroll_newest), contentDescription = stringResource(R.string.recent_views_scroll_top), tint = CB.text)
                     }
                 }
-                IconButton(onClick = { model.refreshViews() }) { Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = CB.blue) }
+                IconButton(onClick = { model.refreshViews() }) { SymIcon(R.drawable.sym_refresh, contentDescription = "Refresh", tint = CB.text) }
             },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = CB.background, titleContentColor = CB.text),
         )
@@ -108,7 +105,7 @@ fun ViewsScreen(model: AppModel, onBack: () -> Unit, onOpenProfile: (Card) -> Un
                     color = CB.text,
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp,
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(CB.card).padding(14.dp),
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(CB.card).padding(14.dp),
                 )
             }
             if (views.unlocked.isEmpty() && views.locked.isEmpty()) {
@@ -121,6 +118,7 @@ fun ViewsScreen(model: AppModel, onBack: () -> Unit, onOpenProfile: (Card) -> Un
                     Text("Viewed you", color = CB.text, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 }
                 items(views.unlocked, key = { "v:${it.id}" }, span = { GridItemSpan(maxLineSpan) }) { viewer ->
+                    AnimItem {
                     ViewerRow(viewer) {
                         onOpenProfile(
                             Card(
@@ -134,6 +132,7 @@ fun ViewsScreen(model: AppModel, onBack: () -> Unit, onOpenProfile: (Card) -> Un
                             ),
                         )
                     }
+                    }
                 }
             }
             if (views.locked.isNotEmpty()) {
@@ -144,10 +143,11 @@ fun ViewsScreen(model: AppModel, onBack: () -> Unit, onOpenProfile: (Card) -> Un
                     }
                 }
                 items(views.locked, key = { "l:${it.id}" }) { viewer ->
+                    AnimItem {
                     Box(
                         Modifier
                             .aspectRatio(1f)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(18.dp))
                             .background(CB.card),
                     ) {
                         RemoteImage(viewer.photo, modifier = Modifier.fillMaxSize(), eyeSize = 20, privacy = true)
@@ -155,8 +155,9 @@ fun ViewsScreen(model: AppModel, onBack: () -> Unit, onOpenProfile: (Card) -> Un
                             Modifier.align(Alignment.TopEnd).padding(6.dp).size(22.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.65f)),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text("🔒", fontSize = 10.sp)
+                            SymIcon(R.drawable.sym_lock, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(14.dp))
                         }
+                    }
                     }
                 }
             }
@@ -169,7 +170,7 @@ private fun ViewerRow(viewer: ViewCard, onOpen: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(CB.card)
             .clickable { onOpen() }
             .padding(12.dp),
@@ -195,6 +196,6 @@ private fun ViewerRow(viewer: ViewCard, onOpen: () -> Unit) {
             Units.miles(viewer.distanceMiles)?.let { Text(it, color = CB.muted, fontSize = 12.sp) }
         }
         SourceTag(Source.grindr)
-        Text("›", color = CB.muted, fontSize = 20.sp)
+        SymIcon(R.drawable.sym_chevron_right, tint = CB.muted, modifier = Modifier.size(20.dp))
     }
 }

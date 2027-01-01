@@ -103,8 +103,8 @@ Help me review and build this repository for [Android/iOS]. Identify required de
 We are the OpenGriffies team. We write the mobile apps in Swift for iPhone and Kotlin for Android.
 
 - **iPhone:** Open `ios/CtrlAltOrion.xcodeproj` in Xcode. The `CtrlAltOrion` scheme builds the app and widgets.
-- **Android:** Open `android/` in Android Studio, or run `gradle assembleStandardRelease` from that directory with JDK 17 and the Android SDK.
-- **F-Droid flavor:** Run `gradle assembleFdroidRelease` from `android/`. This builds a separate app named **F*G** (`website.ctrlaltorion.opengriffies.fdroid`) that can be installed alongside the standard app. Its F-Droid metadata is in `fastlane/`.
+- **Android:** Open `android/` in Android Studio, or run `./gradlew assembleStandardRelease` from that directory with JDK 17 and the Android SDK.
+- **F-Droid flavor:** Run `./gradlew assembleFdroidRelease` from `android/`. This builds a separate app named **F*G** (`website.ctrlaltorion.opengriffies.fdroid`) that can be installed alongside the standard app. Its F-Droid metadata is in `fastlane/`.
 
 ## Repository layout
 

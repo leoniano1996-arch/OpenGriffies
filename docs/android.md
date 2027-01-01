@@ -15,7 +15,7 @@ use `adb install releases/app.apk`. See [Install on Android](install-android.md)
 for the full steps.
 
 To build it yourself, open `android/` in Android Studio, or run
-`gradle assembleRelease` in `android/` with JDK 17 and the Android SDK.
+`./gradlew assembleStandardRelease` in `android/` with JDK 17 and the Android SDK.
 
 ## Features
 

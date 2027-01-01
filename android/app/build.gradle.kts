@@ -16,16 +16,24 @@ android {
         versionName = "0.4.0"
     }
 
-    val releaseKeystore = file(System.getenv("OPENGRIFFIES_KEYSTORE") ?: "/Users/ec2-user/android-tools/opengriffies-release.jks")
-    val hasReleaseKeystore = releaseKeystore.exists()
+    // Environment variables take precedence over Gradle properties.
+    fun signingValue(name: String): String? =
+        System.getenv(name)?.takeIf { it.isNotEmpty() }
+            ?: providers.gradleProperty(name).orNull?.takeIf { it.isNotEmpty() }
+
+    val releaseKeystore = signingValue("OPENGRIFFIES_KEYSTORE")?.let { file(it) }
+    val releaseStorePassword = signingValue("OPENGRIFFIES_KEYSTORE_PASSWORD")
+    val releaseKeyPassword = signingValue("OPENGRIFFIES_KEY_PASSWORD")
+    val hasReleaseKeystore = releaseKeystore?.isFile == true &&
+        releaseStorePassword != null && releaseKeyPassword != null
 
     signingConfigs {
         if (hasReleaseKeystore) {
             create("release") {
                 storeFile = releaseKeystore
-                storePassword = System.getenv("OPENGRIFFIES_KEYSTORE_PASSWORD") ?: "opengriffies-release"
+                storePassword = releaseStorePassword
                 keyAlias = "opengriffies"
-                keyPassword = System.getenv("OPENGRIFFIES_KEY_PASSWORD") ?: "opengriffies-release"
+                keyPassword = releaseKeyPassword
             }
         }
     }
@@ -34,6 +42,9 @@ android {
     productFlavors {
         create("standard") {
             dimension = "store"
+            if (!hasReleaseKeystore) {
+                signingConfig = signingConfigs.getByName("debug")
+            }
         }
         create("fdroid") {
             dimension = "store"
@@ -46,8 +57,8 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            // No keystore here (for example on the F-Droid build server): build unsigned,
-            // F-Droid signs it. Builds with a keystore still get signed.
+            // No keystore here (for example on the F-Droid build server): the F-Droid flavor
+            // stays unsigned so F-Droid can sign it. The standard flavor falls back to debug signing.
             signingConfig = if (hasReleaseKeystore) signingConfigs.getByName("release") else null
         }
     }
@@ -80,4 +91,5 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    testImplementation("junit:junit:4.13.2")
 }

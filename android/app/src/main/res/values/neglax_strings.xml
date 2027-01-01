@@ -15,4 +15,6 @@
     <string name="neglax_gpl_link">Licencia GPL-3.0</string>
     <string name="neglax_gpl_subtitle">Licencia Pública General GNU, versión 3</string>
     <string name="neglax_credits_body">App de NEGLAX, basada en el proyecto OpenGriffies de código abierto y en Open Grind. Software libre bajo la Licencia Pública General GNU v3 (GPL-3.0); puedes usarla, estudiarla, modificarla y redistribuirla bajo esa licencia.</string>
+    <string name="neglax_search_nearby">Nombre o enlace</string>
+    <string name="neglax_sort">Ordenar</string>
 </resources>

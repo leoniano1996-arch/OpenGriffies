@@ -855,7 +855,7 @@ fun GridScreen(
         SearchSortRow(
             query = query,
             onQuery = { query = it },
-            placeholder = "Search name, or paste a profile link",
+            placeholder = androidx.compose.ui.res.stringResource(R.string.neglax_search_nearby),
             sort = model.nearbySort,
             options = listOf(ProfileSort.Distance, ProfileSort.Online, ProfileSort.Name, ProfileSort.RecentChat),
             onSort = { model.updateNearbySort(it) },

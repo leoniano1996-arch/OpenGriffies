@@ -45,7 +45,7 @@ fun SearchField(
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        placeholder = { Text(placeholder, fontSize = 14.sp, maxLines = 1) },
+        placeholder = { Text(placeholder, fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
         singleLine = true,
         shape = RoundedCornerShape(28.dp),
         leadingIcon = { SymIcon(R.drawable.sym_search, tint = CB.muted, modifier = Modifier.size(20.dp)) },
@@ -76,9 +76,9 @@ fun SortSelector(
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         TextButton(onClick = { open = true }, modifier = Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(28.dp)).background(CB.card).border(1.dp, CB.line, RoundedCornerShape(28.dp))) {
-            SymIcon(R.drawable.sym_swap_vert, tint = CB.blue, modifier = Modifier.size(18.dp))
+            SymIcon(R.drawable.sym_swap_vert, contentDescription = androidx.compose.ui.res.stringResource(R.string.neglax_sort), tint = CB.blue, modifier = Modifier.size(18.dp))
             androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
-            Text("Sort: " + current.label, color = CB.text, fontSize = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Text(current.label, color = CB.text, fontSize = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             options.forEach { option ->

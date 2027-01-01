@@ -10,7 +10,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Arrangement
@@ -38,9 +40,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntSize
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -459,7 +459,7 @@ private fun PhotoSendButton(busy: Boolean, ready: Boolean, onSend: () -> Unit) {
 
 /** The photo with the crop window drawn over it, and corner handles to resize it. */
 @Composable
-private fun PhotoCropFrame(
+internal fun PhotoCropFrame(
     bitmap: Bitmap,
     crop: ImagePrep.CropBox,
     stamp: Boolean,
@@ -467,13 +467,39 @@ private fun PhotoCropFrame(
     frameH: Dp,
     onCrop: (ImagePrep.CropBox) -> Unit,
 ) {
-    var framePx by remember { mutableStateOf(IntSize.Zero) }
     val currentCrop by rememberUpdatedState(crop)
     val currentOnCrop by rememberUpdatedState(onCrop)
     Box(
         Modifier
             .size(frameW, frameH)
-            .onSizeChanged { framePx = it }
+            // Track every crop drag in the frame's own, stationary coordinates.
+            // detectDragGestures reports each step's small delta in the coordinates of
+            // the moving box or handle, so the crop used to jump back toward where the
+            // drag started instead of following the finger.
+            .pointerInput(Unit) {
+                val handleReach = 22.dp.toPx()
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val fw = size.width.toFloat()
+                    val fh = size.height.toFloat()
+                    if (fw <= 0f || fh <= 0f) return@awaitEachGesture
+                    val from = currentCrop
+                    val mode = cropDragTarget(down.position, from, fw, fh, handleReach) ?: return@awaitEachGesture
+                    down.consume()
+                    val start = down.position
+                    drag(down.id) { change ->
+                        change.consume()
+                        currentOnCrop(
+                            movedCrop(
+                                mode,
+                                from,
+                                (change.position.x - start.x) / fw * 100f,
+                                (change.position.y - start.y) / fh * 100f,
+                            ),
+                        )
+                    }
+                }
+            }
             .clip(RoundedCornerShape(12.dp))
             .background(Color.Black),
     ) {
@@ -497,24 +523,13 @@ private fun PhotoCropFrame(
             drawRect(shade, topLeft = Offset(0f, top), size = Size(left, bottom - top))
             drawRect(shade, topLeft = Offset(right, top), size = Size(w - right, bottom - top))
         }
-        // Drag the window itself to move it.
+        // Drag the window itself to move it. The drag is tracked by the stationary
+        // frame below, not by this box, which moves under the finger.
         Box(
             Modifier
                 .offset(x = frameW * crop.x, y = frameH * crop.y)
                 .size(frameW * crop.w, frameH * crop.h)
-                .border(3.dp, Color.White.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
-                .pointerInput(Unit) {
-                    var from = currentCrop
-                    detectDragGestures(
-                        onDragStart = { from = currentCrop },
-                        onDrag = { change, drag ->
-                            change.consume()
-                            val fw = framePx.width.toFloat().coerceAtLeast(1f)
-                            val fh = framePx.height.toFloat().coerceAtLeast(1f)
-                            currentOnCrop(movedCrop("move", from, drag.x / fw * 100f, drag.y / fh * 100f))
-                        },
-                    )
-                },
+                .border(3.dp, Color.White.copy(alpha = 0.6f), RoundedCornerShape(12.dp)),
         ) {
             if (stamp) {
                 Box(
@@ -536,19 +551,7 @@ private fun PhotoCropFrame(
             Box(
                 Modifier
                     .offset(x = frameW * hx - 18.dp, y = frameH * hy - 18.dp)
-                    .size(36.dp)
-                    .pointerInput(mode) {
-                        var from = currentCrop
-                        detectDragGestures(
-                            onDragStart = { from = currentCrop },
-                            onDrag = { change, drag ->
-                                change.consume()
-                                val fw = framePx.width.toFloat().coerceAtLeast(1f)
-                                val fh = framePx.height.toFloat().coerceAtLeast(1f)
-                                currentOnCrop(movedCrop(mode, from, drag.x / fw * 100f, drag.y / fh * 100f))
-                            },
-                        )
-                    },
+                    .size(36.dp),
             ) {
                 Canvas(Modifier.fillMaxSize()) {
                     val stroke = 2.dp.toPx()
@@ -564,10 +567,43 @@ private fun PhotoCropFrame(
     }
 }
 
+
+/**
+ * Which part of the crop a touch starts on: the nearest corner handle within
+ * [handleReach] pixels ("nw", "ne", "sw", "se"), "move" inside the crop window, or
+ * null outside it. [position] is in the stationary frame's pixels.
+ */
+internal fun cropDragTarget(
+    position: Offset,
+    crop: ImagePrep.CropBox,
+    frameW: Float,
+    frameH: Float,
+    handleReach: Float,
+): String? {
+    var best: String? = null
+    var bestDistance = handleReach
+    for (mode in listOf("nw", "ne", "sw", "se")) {
+        val west = mode == "nw" || mode == "sw"
+        val north = mode == "nw" || mode == "ne"
+        val cx = (if (west) crop.x else crop.x + crop.w) * frameW
+        val cy = (if (north) crop.y else crop.y + crop.h) * frameH
+        val distance = (position - Offset(cx, cy)).getDistance()
+        if (distance <= bestDistance) {
+            best = mode
+            bestDistance = distance
+        }
+    }
+    if (best != null) return best
+    val x = position.x / frameW
+    val y = position.y / frameH
+    val inside = x >= crop.x && x <= crop.x + crop.w && y >= crop.y && y <= crop.y + crop.h
+    return if (inside) "move" else null
+}
+
 private fun clampPct(value: Float, low: Float, high: Float): Float = minOf(maxOf(value, low), high)
 
 /** The crop window after a move (mode "move") or a corner drag ("nw", "ne", "sw", "se"). */
-private fun movedCrop(mode: String, from: ImagePrep.CropBox, dx: Float, dy: Float): ImagePrep.CropBox {
+internal fun movedCrop(mode: String, from: ImagePrep.CropBox, dx: Float, dy: Float): ImagePrep.CropBox {
     val minPct = 15f
     val x = from.x * 100f
     val y = from.y * 100f

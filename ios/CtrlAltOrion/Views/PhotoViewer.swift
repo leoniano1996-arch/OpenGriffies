@@ -310,6 +310,9 @@ struct PhotoCropView: View {
     @State private var error: String?
     @State private var dragStart: CropBox?
 
+    /// Name of the coordinate space fixed to the photo frame.
+    static let frameSpace = "photoCropFrame"
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
@@ -335,6 +338,10 @@ struct PhotoCropView: View {
                             cropOverlay(width: size.width, height: size.height)
                         }
                         .frame(width: size.width, height: size.height)
+                        // Stationary space for the crop drags: the crop window and its
+                        // handles move under the finger, so measuring the drag in their
+                        // own (default, local) space made the crop jump back and jitter.
+                        .coordinateSpace(name: PhotoCropView.frameSpace)
                         .clipShape(RoundedRectangle(cornerRadius: 12))
                     } else if error == nil {
                         ProgressView()
@@ -468,7 +475,7 @@ struct PhotoCropView: View {
     }
 
     private func dragGesture(mode: String, width: CGFloat, height: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 0)
+        DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.frameSpace))
             .onChanged { value in
                 let start = dragStart ?? crop
                 if dragStart == nil { dragStart = start }

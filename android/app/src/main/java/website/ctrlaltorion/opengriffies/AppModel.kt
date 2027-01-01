@@ -1,6 +1,7 @@
 package website.ctrlaltorion.opengriffies
 
 import android.content.Context
+import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -16,6 +17,9 @@ import kotlinx.coroutines.sync.withPermit
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import androidx.compose.ui.graphics.Color
 
 enum class LocationMode { home, live, pin }
@@ -162,6 +166,52 @@ class AppModel(context: Context) {
         private set
     var blockedPairsWarning by mutableStateOf<String?>(null)
         private set
+    /** Sort choice for Nearby, kept between launches. */
+    var nearbySort by mutableStateOf(ProfileSort.parse(prefs.getString("nearbySort", null), ProfileSort.Distance))
+        private set
+
+    /** Sort choice for the Harem, kept between launches. */
+    var haremSort by mutableStateOf(ProfileSort.parse(prefs.getString("haremSort", null), ProfileSort.Saved))
+        private set
+
+    fun updateNearbySort(sort: ProfileSort) {
+        nearbySort = sort
+        prefs.edit().putString("nearbySort", sort.name).apply()
+    }
+
+    fun updateHaremSort(sort: ProfileSort) {
+        haremSort = sort
+        prefs.edit().putString("haremSort", sort.name).apply()
+    }
+
+    /** When the last chat with this person happened, for the "Recent chat" order. */
+    fun lastChatAt(source: Source, userId: String): Long? =
+        conversations.filter { it.source == source && it.userId == userId }.mapNotNull { it.lastAt }.maxOrNull()
+
+    /** A card for a saved Harem profile, so it can open the live profile inside the app. */
+    fun cardForHarem(item: HaremProfile): Card {
+        if (item.source == Source.sniffies) return cardForSniffiesId(item.userId)
+        conversations.firstOrNull { it.source == Source.grindr && it.userId == item.userId }?.let { return cardFor(it) }
+        cards.firstOrNull { it.source == Source.grindr && it.id == item.userId }?.let { return it }
+        return Card(
+            id = item.userId, source = Source.grindr, name = item.name, age = item.age,
+            distanceMiles = item.distanceMiles, online = item.online, photo = emptyList(), blurb = item.blurb,
+            conversationId = null, unread = 0, accountKey = "grindr",
+        )
+    }
+
+    /** A card for a profile reference (link or id) that the user searched for. */
+    fun cardForRef(ref: ProfileRef): Card {
+        if (ref.source == Source.sniffies) return cardForSniffiesId(ref.userId)
+        conversations.firstOrNull { it.source == Source.grindr && it.userId == ref.userId }?.let { return cardFor(it) }
+        cards.firstOrNull { it.source == Source.grindr && it.id == ref.userId }?.let { return it }
+        harem.firstOrNull { it.source == Source.grindr && it.userId == ref.userId }?.let { return cardForHarem(it) }
+        return Card(
+            id = ref.userId, source = Source.grindr, name = "", age = null, distanceMiles = null, online = false,
+            photo = emptyList(), blurb = "", conversationId = null, unread = 0, accountKey = "grindr",
+        )
+    }
+
     var cards by mutableStateOf<List<Card>>(emptyList())
     var conversations by mutableStateOf<List<Conversation>>(emptyList())
     private val inboxPinsKey = "localInboxPins.v1"
@@ -207,6 +257,7 @@ class AppModel(context: Context) {
 
     var harem by mutableStateOf<List<HaremProfile>>(emptyList())
         private set
+    private var haremReadFailed = false
 
     var filters by mutableStateOf(GridFilters.fromJson(prefs.getString("gridFilters", null)))
         private set
@@ -531,6 +582,9 @@ class AppModel(context: Context) {
 
     /** Save the anonymous burner from the browser setup. Does not summon it by itself. */
     suspend fun saveAnonymousBurner(cookies: Map<String, String>) {
+        // Ask Sniffies first, with a throwaway session, so a burner caught before its captcha
+        // is never stored and never used by the saved anonymous client.
+        SniffiesClient(null) { }.verifyAnonymousCookies(cookies)
         if (anonymousMode) invalidateSniffiesInbox()
         sniffiesAnon.loginWithCookies(cookies, ANONYMOUS_EMAIL)
         if (anonymousMode) invalidateSniffiesInbox()
@@ -2083,11 +2137,61 @@ class AppModel(context: Context) {
     fun haremPhotoPath(name: String): String = File(haremDir, name).absolutePath
 
     private fun loadHarem() {
-        val text = try { haremIndex.readText() } catch (e: Exception) { return }
-        harem = parseHarem(text)
+        val file = haremIndex
+        if (!file.exists()) return
+        haremReadFailed = true
+        val parsed = try {
+            parseHarem(file.readText())
+        } catch (e: Exception) {
+            Log.e("OpenGriffies", "Could not read saved Harem profiles", e)
+            null
+        }
+        if (parsed != null) {
+            harem = parsed
+            haremReadFailed = false
+        } else {
+            backupHarem()
+        }
     }
 
-    private fun parseHarem(text: String): List<HaremProfile> {
+    /** Keep the unreadable file before any new list is written. Never replace an earlier backup. */
+    private fun backupHarem(): Boolean {
+        val file = haremIndex
+        try {
+            val data = file.readBytes()
+            val backup = File(haremDir, "harem.json.bak")
+            if (backup.exists() && backup.readBytes().contentEquals(data)) return true
+            var target = backup
+            var index = 1
+            while (target.exists()) {
+                target = File(haremDir, "harem.json.$index.bak")
+                index++
+            }
+            writeHaremFile(target, data)
+            Log.e("OpenGriffies", "Unreadable Harem file preserved as " + target.name)
+            notice = "Could not read saved Harem profiles. The original file was preserved as " + target.name + "."
+            return true
+        } catch (e: Exception) {
+            Log.e("OpenGriffies", "Could not back up the Harem file", e)
+            notice = "Could not read or back up saved Harem profiles. No saved data was overwritten."
+            return false
+        }
+    }
+
+    private fun writeHaremFile(file: File, data: ByteArray) {
+        val temp = File(file.parentFile, file.name + ".tmp")
+        try {
+            FileOutputStream(temp).use { out ->
+                out.write(data)
+                out.fd.sync()
+            }
+            Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        } finally {
+            if (temp.exists()) temp.delete()
+        }
+    }
+
+    private fun parseHarem(text: String): List<HaremProfile>? {
         return try {
             val arr = JSONArray(text)
             val out = ArrayList<HaremProfile>()
@@ -2124,11 +2228,12 @@ class AppModel(context: Context) {
             }
             out
         } catch (e: Exception) {
-            emptyList()
+            Log.e("OpenGriffies", "Could not parse saved Harem profiles: " + e.javaClass.simpleName)
+            null
         }
     }
 
-    private fun saveHarem() {
+    private fun saveHarem(): Boolean {
         val arr = JSONArray()
         for (item in harem) {
             val o = JSONObject()
@@ -2149,9 +2254,17 @@ class AppModel(context: Context) {
             arr.put(o)
         }
         try {
-            haremIndex.writeText(arr.toString())
+            val file = haremIndex
+            if (haremReadFailed || (file.exists() && parseHarem(file.readText()) == null)) {
+                if (file.exists() && !backupHarem()) return false
+            }
+            writeHaremFile(file, arr.toString().toByteArray(Charsets.UTF_8))
+            haremReadFailed = false
+            return true
         } catch (e: Exception) {
-            // Ignore disk write errors.
+            Log.e("OpenGriffies", "Could not save Harem profiles", e)
+            notice = "Could not save Harem profiles."
+            return false
         }
     }
 
@@ -2164,8 +2277,7 @@ class AppModel(context: Context) {
         val existing = harem.firstOrNull { it.userId == card.id && it.source == card.source }
         if (existing != null) {
             harem = harem.filter { it.id != existing.id }
-            deleteHaremPhotos(existing)
-            saveHarem()
+            if (saveHarem()) deleteHaremPhotos(existing)
             return
         }
         var detail = profile
@@ -2183,7 +2295,11 @@ class AppModel(context: Context) {
             for (url in group) {
                 val data = try { fetchPhotoData(url) } catch (e: Exception) { null }
                 if (data == null || data.isEmpty()) continue
-                val name = "${card.source.name}-$safeId-$index.jpg"
+                val hasBackup = haremDir.listFiles()?.any { it.name.startsWith("harem.json") && it.name.endsWith(".bak") } == true
+                val name = if (hasBackup)
+                    "${card.source.name}-$safeId-$index-${System.nanoTime()}.jpg"
+                else
+                    "${card.source.name}-$safeId-$index.jpg"
                 val file = File(haremDir, name)
                 if (runCatching { file.writeBytes(data) }.isSuccess) {
                     files.add(name)
@@ -2209,11 +2325,12 @@ class AppModel(context: Context) {
 
     fun removeHared(item: HaremProfile) {
         harem = harem.filter { it.id != item.id }
-        deleteHaremPhotos(item)
-        saveHarem()
+        if (saveHarem()) deleteHaremPhotos(item)
     }
 
     private fun deleteHaremPhotos(item: HaremProfile) {
+        // A backup of an unreadable list may still refer to these photos.
+        if (haremDir.listFiles()?.any { it.name.startsWith("harem.json") && it.name.endsWith(".bak") } == true) return
         for (name in item.photos) runCatching { File(haremDir, name).delete() }
     }
 

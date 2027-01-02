@@ -341,6 +341,7 @@ data class CommunityPost(
     val photo: List<String>,
     val age: Int?,
     val online: Boolean,
+    val authorInfo: CommunityAuthor? = null,
 )
 
 /** One Sniffies place near you. */

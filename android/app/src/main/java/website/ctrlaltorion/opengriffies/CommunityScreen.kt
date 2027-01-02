@@ -7,6 +7,10 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -71,6 +75,7 @@ fun CommunityScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var showDrawer by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
+    CommunityAuthorsEffect(model)
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) {
             scope.launch {
@@ -137,7 +142,6 @@ fun CommunityScreen(
                                 model = model,
                                 post = post,
                                 onOpenCard = { onOpenProfile(it) },
-                                onOpenImage = { if (post.image.isNotEmpty()) onOpenPhoto(post.image) },
                             )
                             }
                         }
@@ -220,55 +224,119 @@ private fun CommunityRow(
     model: AppModel,
     post: CommunityPost,
     onOpenCard: (Card) -> Unit,
-    onOpenImage: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val hared = model.isHared(post.author, Source.sniffies)
     val myColor = model.accountColor(model.communityAccountKey)
     var menu by remember { mutableStateOf(false) }
-    val openProfile = { onOpenCard(model.cardFor(post)) }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = if (post.mine) Arrangement.End else Arrangement.Start) {
-        if (!post.mine) {
-            Box(Modifier.size(38.dp).clip(CircleShape).clickable { openProfile() }) {
-                RemoteImage(post.photo, modifier = Modifier.size(38.dp).clip(CircleShape), privacy = true, eyeSize = 18, seed = post.author, onTap = openProfile)
+    val author = CommunityAuthors.card(model, post)
+    val label = communityAuthorLabel(author)
+    val openProfile = { onOpenCard(CommunityAuthors.card(model, post)) }
+    val time = post.at?.let { SimpleDateFormat("h:mm a", Locale.US).format(Date(it)) }
+
+    if (post.mine) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            Column(
+                Modifier.fillMaxWidth(0.85f),
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text("You", color = CB.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                if (!post.deleted && post.image.isNotEmpty()) {
+                    CommunityPhoto(
+                        post.image,
+                        description = "View your Community photo",
+                        modifier = Modifier.fillMaxWidth().height(260.dp).clip(RoundedCornerShape(14.dp)),
+                    )
+                }
+                if (post.body.isNotEmpty()) {
+                    Text(
+                        post.body,
+                        color = CB.ink,
+                        fontSize = 15.sp,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(20.dp, 20.dp, 6.dp, 20.dp))
+                            .background(myColor)
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                    )
+                } else if (post.deleted) {
+                    Text("You removed a post", color = CB.muted, fontSize = 12.sp)
+                }
+                time?.let { Text(it, color = CB.muted, fontSize = 11.sp) }
             }
         }
-        Column(
-            Modifier.padding(start = if (post.mine) 0.dp else 8.dp).widthIn(max = 280.dp),
-            horizontalAlignment = if (post.mine) Alignment.End else Alignment.Start,
-            verticalArrangement = Arrangement.spacedBy(3.dp),
+        return
+    }
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(CB.card)
+            .border(1.dp, CB.line, RoundedCornerShape(16.dp))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            if (!post.deleted && post.image.isNotEmpty()) {
-                RemoteImage(
-                    post.image,
-                    modifier = Modifier.widthIn(max = 220.dp).heightIn(max = 280.dp).clip(RoundedCornerShape(14.dp)),
-                    fill = false,
-                    privacy = true,
-                    onTap = onOpenImage,
+            Box(Modifier.size(56.dp)) {
+                CommunityPhoto(
+                    author.photo,
+                    description = "View profile photo of $label",
+                    modifier = Modifier.size(56.dp).clip(CircleShape),
+                    crop = true,
+                    seed = post.author,
+                    onEmptyTap = openProfile,
                 )
+                if (author.online) {
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomEnd)
+                            .size(14.dp)
+                            .clip(CircleShape)
+                            .background(CB.card)
+                            .padding(2.dp)
+                            .clip(CircleShape)
+                            .background(CB.online),
+                    )
+                }
             }
-            if (post.body.isNotEmpty()) {
+            Column(
+                Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClickLabel = "Open profile", role = Role.Button) { openProfile() }
+                    .padding(vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
                 Text(
-                    post.body,
-                    color = if (post.mine) CB.ink else CB.text,
-                    fontSize = 14.sp,
-                    modifier = Modifier
-                        .clip(if (post.mine) RoundedCornerShape(20.dp, 20.dp, 6.dp, 20.dp) else RoundedCornerShape(6.dp, 20.dp, 20.dp, 20.dp))
-                        .background(if (post.mine) myColor else CB.card)
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    label,
+                    color = CB.text,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-            } else if (post.deleted) {
-                Text(if (post.mine) "You removed a post" else "Removed", color = CB.muted, fontSize = 12.sp)
+                val details = listOfNotNull(
+                    author.age?.let { "$it years" },
+                    Units.miles(author.distanceMiles),
+                ).joinToString(" · ")
+                if (details.isNotEmpty()) {
+                    Text(details, color = CB.muted, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                if (author.online) {
+                    Text("Online", color = CB.online, fontSize = 12.sp, maxLines = 1)
+                }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                post.age?.let { if (!post.mine) Text(it.toString(), color = CB.muted, fontSize = 10.sp) }
-                post.at?.let { Text(SimpleDateFormat("h:mm a", Locale.US).format(Date(it)), color = CB.muted, fontSize = 10.sp) }
-            }
-        }
-        if (!post.mine) {
-            Column(Modifier.padding(start = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                IconButton(onClick = { scope.launch { model.toggleHarem(model.cardFor(post), null) } }) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(
+                    onClick = { scope.launch { model.toggleHarem(CommunityAuthors.card(model, post), null) } },
+                    modifier = Modifier.size(40.dp),
+                ) {
                     SymIcon(
                         if (hared) R.drawable.sym_favorite_fill else R.drawable.sym_favorite,
                         contentDescription = if (hared) "Remove from Harem" else "Add to Harem",
@@ -276,7 +344,9 @@ private fun CommunityRow(
                     )
                 }
                 Box {
-                    IconButton(onClick = { menu = true }) { SymIcon(R.drawable.sym_more_vert, tint = CB.muted) }
+                    IconButton(onClick = { menu = true }, modifier = Modifier.size(40.dp)) {
+                        SymIcon(R.drawable.sym_more_vert, contentDescription = "More options", tint = CB.muted)
+                    }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         DropdownMenuItem(
                             text = { Text("Open profile") },
@@ -289,7 +359,7 @@ private fun CommunityRow(
                             text = { Text(if (hared) "Remove from Harem" else "Add to Harem") },
                             onClick = {
                                 menu = false
-                                scope.launch { model.toggleHarem(model.cardFor(post), null) }
+                                scope.launch { model.toggleHarem(CommunityAuthors.card(model, post), null) }
                             },
                         )
                         DropdownMenuItem(
@@ -320,5 +390,27 @@ private fun CommunityRow(
                 }
             }
         }
+        if (author.blurb.isNotBlank()) {
+            Text(
+                author.blurb,
+                color = CB.muted,
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (post.body.isNotEmpty()) {
+            Text(post.body, color = CB.text, fontSize = 15.sp, lineHeight = 21.sp)
+        } else if (post.deleted) {
+            Text("Removed", color = CB.muted, fontSize = 12.sp)
+        }
+        if (!post.deleted && post.image.isNotEmpty()) {
+            CommunityPhoto(
+                post.image,
+                description = "View Community photo from $label",
+                modifier = Modifier.fillMaxWidth().height(280.dp).clip(RoundedCornerShape(12.dp)),
+            )
+        }
+        time?.let { Text(it, color = CB.muted, fontSize = 11.sp) }
     }
 }

@@ -1130,6 +1130,8 @@ class AppModel(context: Context) {
     private fun communityClient(): SniffiesClient =
         communityAccountKey?.let { sniffiesClientForKey(it) } ?: activeSniffies
 
+    internal fun communityAuthorClient(): SniffiesClient = communityClient()
+
     /** The account that posts in the community chat: a Premium linked account. */
     private fun communitySender(): SniffiesClient {
         val accounts = activeSniffiesAccounts()

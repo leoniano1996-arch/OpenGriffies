@@ -1177,6 +1177,7 @@ class SniffiesClient(session: SniffiesSession?, private val persist: (SniffiesSe
         val rawMessages = ArrayList<JSONObject>()
         rawMessages.addAll(data.objs("messages"))
         rawMessages.addAll(data.objs("otherMessages"))
+        val users = CommunityAuthorParser.users(data)
         val posts = ArrayList<CommunityPost>()
         val seen = HashSet<String>()
         for (msg in rawMessages) {
@@ -1187,16 +1188,64 @@ class SniffiesClient(session: SniffiesSession?, private val persist: (SniffiesSe
             val deleted = msg.opt("isDeleted") == true
             val bodyText = if (deleted) "" else (msg.str("body") ?: "").take(4000)
             val image = if (deleted) emptyList() else chatFile(msg.raw("file"), author)
+            val authorInfo = CommunityAuthorParser.inline(msg, author, users, point)
             posts.add(
                 CommunityPost(
                     id = id, author = author, mine = author == me, body = bodyText, image = image,
                     at = Dates.parse(msg.raw("createdAt"))?.time, deleted = deleted,
-                    photo = emptyList(), age = null, online = false,
+                    photo = authorInfo?.photo ?: emptyList(), age = authorInfo?.age, online = authorInfo?.online ?: false,
+                    authorInfo = authorInfo,
                 ),
             )
         }
         posts.sortBy { it.at ?: Long.MIN_VALUE }
         return posts
+    }
+
+    /** Resolve Community authors in batches, as the Sniffies website does. */
+    internal suspend fun communityAuthors(
+        ids: List<String>,
+        batchUnsupported: Boolean,
+        pace: suspend () -> Unit,
+        onBatchUnsupported: () -> Unit,
+    ): Map<String, CommunityAuthor> {
+        val wanted = ids.filter { IDs.isSniffies(it) }.distinct()
+        if (wanted.isEmpty()) return emptyMap()
+        val current = session
+        val out = LinkedHashMap<String, CommunityAuthor>()
+        var individual = batchUnsupported
+        if (!individual) {
+            pace()
+            val result = api("POST", "/api/user/partials", JSONObject().put("userIds", JSONArray(wanted)))
+            if (result.status in listOf(404, 405, 501)) {
+                individual = true
+                onBatchUnsupported()
+            } else {
+                requireOK(result, setOf(200, 201))
+                val entries = try {
+                    CommunityAuthorParser.batch(result.body)
+                } catch (e: Exception) {
+                    throw ApiError(502, "Sniffies returned unreadable community profiles.")
+                }
+                for (entry in entries) {
+                    val id = entry.str("_id") ?: entry.str("id") ?: continue
+                    if (id in wanted) out[id] = CommunityAuthorParser.user(id, entry, homeCoords)
+                }
+            }
+        }
+        if (individual) {
+            for (id in wanted) {
+                requireCurrentSession(current)
+                pace()
+                val result = api("POST", "/api/user/full", JSONObject().put("userId", id))
+                if (result.status == 404 || result.status == 410) continue
+                requireOK(result, setOf(200, 201))
+                val data = result.json() ?: throw ApiError(502, "Sniffies returned an unreadable profile.")
+                out[id] = CommunityAuthorParser.user(id, data, homeCoords)
+            }
+        }
+        requireCurrentSession(current)
+        return out
     }
 
     private fun globalError(result: HttpResult): String {

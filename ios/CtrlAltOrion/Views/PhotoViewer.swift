@@ -314,18 +314,33 @@ struct PhotoCropView: View {
     static let frameSpace = "photoCropFrame"
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
                 Text("Add photo")
                     .font(.headline)
-                Spacer()
-                Button("Cancel") { dismiss() }
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                if takenOnGrindrAvailable {
+                    Button {
+                        stamp.toggle()
+                    } label: {
+                        Image(systemName: stamp ? "camera.fill" : "camera")
+                            .font(.system(size: 20))
+                            .foregroundStyle(stamp ? Color.cbBlue : Color.cbText)
+                            .frame(width: 48, height: 48)
+                            .contentShape(Rectangle())
+                    }
                     .disabled(sending)
+                    .accessibilityLabel("Taken on Grindr watermark")
+                    .accessibilityValue(stamp ? "On" : "Off")
+                }
             }
             if let error {
                 Text(error)
                     .font(.footnote)
                     .foregroundStyle(Color.cbDanger)
+                    .lineLimit(2)
+                    .truncationMode(.tail)
             }
             GeometryReader { geo in
                 let size = fitted(in: geo.size)
@@ -334,13 +349,13 @@ struct PhotoCropView: View {
                         ZStack(alignment: .topLeading) {
                             Image(uiImage: shown)
                                 .resizable()
+                                .aspectRatio(contentMode: .fit)
                                 .frame(width: size.width, height: size.height)
                             cropOverlay(width: size.width, height: size.height)
                         }
                         .frame(width: size.width, height: size.height)
                         // Stationary space for the crop drags: the crop window and its
-                        // handles move under the finger, so measuring the drag in their
-                        // own (default, local) space made the crop jump back and jitter.
+                        // handles move under the finger.
                         .coordinateSpace(name: PhotoCropView.frameSpace)
                         .clipShape(RoundedRectangle(cornerRadius: 12))
                     } else if error == nil {
@@ -349,55 +364,51 @@ struct PhotoCropView: View {
                     }
                 }
                 .frame(width: geo.size.width, height: geo.size.height)
+                .clipped()
             }
-            HStack(spacing: 12) {
-                Button {
-                    addStep(.flip)
-                } label: {
-                    Label("Flip", systemImage: "arrow.left.and.right")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.bordered)
-                .disabled(sending || source == nil)
-                Button {
-                    addStep(.rotate)
-                } label: {
-                    Label("Rotate", systemImage: "arrow.clockwise")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.bordered)
-                .disabled(sending || source == nil)
-            }
-            Button("Reset edits", systemImage: "arrow.uturn.backward") {
-                steps.removeAll()
-                crop = .full
-                dragStart = nil
-                shown = source
-            }
-            .disabled(sending || (steps.isEmpty && crop.untouched))
-            if takenOnGrindrAvailable {
-                Toggle(isOn: $stamp) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Taken on Grindr watermark").font(.subheadline.bold())
-                        Text("Include the timestamp to certify the authenticity and recency of your photo")
-                            .font(.caption)
-                            .foregroundStyle(Color.cbMuted)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .layoutPriority(-1)
+
+            VStack(spacing: 6) {
+                HStack(spacing: 0) {
+                    tool("Cancel", systemName: "xmark", enabled: !sending) { dismiss() }
+                    Spacer(minLength: 0)
+                    tool("Crop", systemName: "crop", enabled: !sending && source != nil) { nextCrop() }
+                    Spacer(minLength: 0)
+                    tool("Flip", systemName: "arrow.left.and.right", enabled: !sending && source != nil) { addStep(.flip) }
+                    Spacer(minLength: 0)
+                    tool("Rotate", systemName: "arrow.clockwise", enabled: !sending && source != nil) { addStep(.rotate) }
+                    Spacer(minLength: 0)
+                    tool("Reset edits", systemName: "arrow.uturn.backward",
+                         enabled: !sending && !(steps.isEmpty && crop.untouched)) {
+                        steps.removeAll()
+                        crop = .full
+                        dragStart = nil
+                        shown = source
                     }
                 }
-                .disabled(sending)
+                .frame(height: 48)
+
+                Button {
+                    Task { await send() }
+                } label: {
+                    Text(sending ? "Sending…" : "Send")
+                        .font(.headline)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 34)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.regular)
+                .frame(height: 48)
+                .disabled(sending || source == nil)
             }
-            Button {
-                Task { await send() }
-            } label: {
-                Text(sending ? "Sending…" : "Send")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 10)
-            }
-            .buttonStyle(.borderedProminent)
-            .disabled(sending || source == nil)
+            .fixedSize(horizontal: false, vertical: true)
+            .layoutPriority(1)
         }
-        .padding()
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
         .background(Color.cbBackground.ignoresSafeArea())
         .task {
             guard source == nil else { return }
@@ -411,6 +422,49 @@ struct PhotoCropView: View {
             } else {
                 error = "That photo couldn't be read."
             }
+        }
+    }
+
+    private func tool(_ label: String, systemName: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: 20))
+                .frame(width: 48, height: 48)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(enabled ? Color.cbText : Color.cbMuted.opacity(0.4))
+        .disabled(!enabled)
+        .accessibilityLabel(label)
+    }
+
+    /// Centred crop presets: square, then 4:5 portrait, then the whole photo again.
+    private func nextCrop() {
+        guard let shown, shown.size.width > 0, shown.size.height > 0 else { return }
+        func centred(_ ratio: CGFloat) -> CropBox {
+            let image = shown.size.width / shown.size.height
+            var w: CGFloat = 1
+            var h: CGFloat = 1
+            if image > ratio { w = ratio / image } else { h = image / ratio }
+            if w > 0.99 && h > 0.99 {
+                w = 0.8
+                h = 0.8
+            }
+            w = min(max(w, 0.15), 1)
+            h = min(max(h, 0.15), 1)
+            return CropBox(x: (1 - w) / 2, y: (1 - h) / 2, w: w, h: h)
+        }
+        let square = centred(1)
+        let portrait = centred(0.8)
+        dragStart = nil
+        if crop.untouched {
+            crop = square
+        } else if crop == square && portrait != square {
+            crop = portrait
+        } else if crop == square || crop == portrait {
+            crop = .full
+        } else {
+            crop = square
         }
     }
 
@@ -542,7 +596,9 @@ struct PhotoCropView: View {
             let c = crop
             let out: Data
             if s.isEmpty && c.untouched {
-                out = raw
+                out = try await Task.detached(priority: .userInitiated) {
+                    try ImagePrep.jpeg(raw)
+                }.value
             } else {
                 out = try await Task.detached(priority: .userInitiated) {
                     try ImagePrep.render(raw, steps: s, crop: c)

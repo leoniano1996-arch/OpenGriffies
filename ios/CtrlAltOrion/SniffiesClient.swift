@@ -1021,7 +1021,12 @@ actor SniffiesClient {
         try await s3Upload(group: "chat", fileName: fileName, jpeg: jpeg)
         try requireCurrentSession(version)
         // The upload lands in tmp/. Registering it moves it to the chat bucket.
-        _ = try requireOK(try await api("POST", "/api/visitor/current/set-chat-photo", body: ["fileName": fileName]), [200, 201])
+        let registered = try await api("POST", "/api/visitor/current/set-chat-photo", body: ["fileName": fileName])
+        // The Sniffies website treats 415 here as a photo that may contain text.
+        if registered.status == 415 {
+            throw ApiError(status: 415, message: "Sniffies rejected this chat photo (415). Sniffies shows this when a photo may contain text. Crop the text out or choose another photo.")
+        }
+        _ = try requireOK(registered, [200, 201])
         noteChatPhoto(fileName)
         return fileName
     }
@@ -1124,7 +1129,8 @@ actor SniffiesClient {
 
     /// Upload through a Sniffies presigned S3 URL. If the PUT fails, ask for
     /// a fresh signature and try once more (the first URL may have expired).
-    private func s3Upload(group: String, fileName: String, jpeg: Data) async throws {
+    private func s3Upload(group: String, fileName: String, jpeg original: Data) async throws {
+        let jpeg = try ImagePrep.ensureJPEG(original)
         var lastFailure = "Photo upload failed."
         let version = sessionVersion
         for _ in 0..<2 {

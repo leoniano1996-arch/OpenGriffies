@@ -44,6 +44,30 @@ enum ImagePrep {
         return out
     }
 
+    static func isJPEG(_ data: Data) -> Bool {
+        data.count >= 3 && data.prefix(3).elementsEqual([0xFF, 0xD8, 0xFF])
+    }
+
+    /// Sniffies uploads are announced as image/jpeg; make sure the bytes really are JPEG.
+    static func ensureJPEG(_ data: Data) throws -> Data {
+        isJPEG(data) ? data : try jpeg(data)
+    }
+
+    /// Grindr chat photos as the official client sends them: JPEG, at most 1024 px, under 1 MB.
+    static func grindrChatJPEG(_ data: Data) throws -> Data {
+        if isJPEG(data), let src = UIImage(data: data),
+           max(src.size.width * src.scale, src.size.height * src.scale) <= 1024,
+           src.imageOrientation == .up, data.count <= 1024 * 1024 {
+            return data
+        }
+        var out = data
+        for quality: CGFloat in [0.85, 0.75, 0.65] {
+            out = try jpeg(data, maxSide: 1024, quality: quality)
+            if out.count <= 1024 * 1024 { break }
+        }
+        return out
+    }
+
     /// The photo turned upright at its pixel size, with no orientation tag left.
     static func upright(_ image: UIImage) -> UIImage? {
         let size = CGSize(width: image.size.width * image.scale, height: image.size.height * image.scale)

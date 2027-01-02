@@ -73,6 +73,39 @@ struct EditSniffiesProfileView: View {
             }
         }
         .scrollContentBackground(.hidden)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !pickedPhotos.isEmpty {
+                HStack(spacing: 8) {
+                    Button {
+                        pickedPhotos = []
+                    } label: {
+                        Image(systemName: "xmark")
+                            .frame(width: 48, height: 48)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Clear selected photos")
+                    Text("Selected: \(pickedPhotos.count)")
+                        .font(.footnote)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                    Button("Add to profile") {
+                        guard photoUpload == nil else { return }
+                        let items = pickedPhotos
+                        let generation = model.sniffiesInboxGeneration
+                        photoUpload = Task { await addPhotos(items, generation: generation) }
+                    }
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .buttonStyle(.borderedProminent)
+                    .frame(minHeight: 48)
+                }
+                .disabled(photoBusy || photoUpload != nil)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
+                .background(Color.cbCard)
+            }
+        }
         .background(Color.cbBackground)
         .navigationTitle("Sniffies profile")
         .inlineTitle()
@@ -155,22 +188,6 @@ struct EditSniffiesProfileView: View {
                     .accessibilityLabel("Choose profile photos")
                 }
                 .padding(.vertical, 4)
-            }
-            if !pickedPhotos.isEmpty {
-                HStack {
-                    Text("Selected: \(pickedPhotos.count)")
-                    Spacer()
-                    Button("Clear", role: .cancel) { pickedPhotos = [] }
-                        .buttonStyle(.borderless)
-                    Button("Add to profile") {
-                        guard photoUpload == nil else { return }
-                        let items = pickedPhotos
-                        let generation = model.sniffiesInboxGeneration
-                        photoUpload = Task { await addPhotos(items, generation: generation) }
-                    }
-                    .buttonStyle(.borderedProminent)
-                }
-                .disabled(photoBusy || photoUpload != nil)
             }
         } header: {
             Text("Photos")

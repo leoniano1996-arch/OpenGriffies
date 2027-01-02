@@ -1,5 +1,10 @@
 package website.ctrlaltorion.opengriffies
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -158,7 +163,10 @@ private fun RightNowDialog(model: AppModel, onClose: () -> Unit) {
         onDismissRequest = { if (!busy) onClose() },
         title = { Text(if (current != null) "Edit Right Now post" else "Post Right Now") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 OutlinedTextField(
                     value = text,
                     onValueChange = { if (it.length <= 140) text = it },
@@ -180,6 +188,17 @@ private fun RightNowDialog(model: AppModel, onClose: () -> Unit) {
                         Text(if (photo == null) "Add photo" else "Change photo")
                     }
                     if (photo != null) TextButton(onClick = { photo = null }, enabled = !busy) { Text("Remove") }
+                }
+                photo?.let { selected ->
+                    val thumbnail = remember(selected) { runCatching { ImagePrep.preview(selected, maxEdge = 512) }.getOrNull() }
+                    if (thumbnail != null) {
+                        Image(
+                            bitmap = thumbnail.asImageBitmap(),
+                            contentDescription = "Selected photo",
+                            contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                            modifier = Modifier.fillMaxWidth().height(120.dp),
+                        )
+                    }
                 }
                 if (current != null) {
                     Text("Saving replaces the photo on your post.", color = CB.muted, fontSize = 11.sp)

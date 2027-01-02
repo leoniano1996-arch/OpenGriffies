@@ -640,7 +640,8 @@ class GrindrClient(session: GrindrSession?, private val persist: (GrindrSession?
      * "Taken on Grindr" and adds its timestamp stamp, the same as a photo from
      * the official in-app camera.
      */
-    suspend fun sendPhoto(conversationId: String?, userId: String, jpeg: ByteArray, takenOnGrindr: Boolean = false): String? {
+    suspend fun sendPhoto(conversationId: String?, userId: String, image: ByteArray, takenOnGrindr: Boolean = false): String? {
+        val jpeg = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { ImagePrep.grindrChatJpeg(image) }
         var upload: HttpResult? = null
         var lastError: Exception? = null
         val attempts = if (takenOnGrindr) 2 else 1
@@ -657,9 +658,14 @@ class GrindrClient(session: GrindrSession?, private val persist: (GrindrSession?
                 }
                 val data = result.json()
                 val type = data?.str("type") ?: ""
+                val reason = if (takenOnGrindr && type.isNotEmpty()) {
+                    "Grindr did not accept the Taken on Grindr photo ($type)."
+                } else {
+                    errorMessage(result)
+                }
                 lastError = ApiError(
                     if (result.status == 0) 502 else result.status,
-                    if (takenOnGrindr && type.isNotEmpty()) "Grindr did not accept the Taken on Grindr photo ($type)." else errorMessage(result),
+                    "Photo upload: " + reason,
                 )
             } catch (e: Exception) {
                 lastError = e

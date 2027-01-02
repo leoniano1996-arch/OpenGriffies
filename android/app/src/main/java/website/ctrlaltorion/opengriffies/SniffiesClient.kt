@@ -897,7 +897,8 @@ class SniffiesClient(session: SniffiesSession?, private val persist: (SniffiesSe
         return (0 until 32).map { chars[Random.nextInt(chars.length)] }.joinToString("")
     }
 
-    private suspend fun s3Upload(group: String, fileName: String, jpeg: ByteArray) {
+    private suspend fun s3Upload(group: String, fileName: String, image: ByteArray) {
+        val jpeg = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { ImagePrep.ensureJpeg(image) }
         val signed = requireOK(api("POST", "/api/upload-signature", JSONObject().put("fileName", fileName).put("photoGroup", group)))
         val meta = signed.json() ?: throw ApiError(502, "Sniffies did not accept the photo upload.")
         val target = meta.str("url")
@@ -928,7 +929,12 @@ class SniffiesClient(session: SniffiesSession?, private val persist: (SniffiesSe
         val expected = session
         s3Upload("chat", fileName, jpeg)
         requireCurrentSession(expected)
-        requireOK(api("POST", "/api/visitor/current/set-chat-photo", JSONObject().put("fileName", fileName)), setOf(200, 201))
+        val registered = api("POST", "/api/visitor/current/set-chat-photo", JSONObject().put("fileName", fileName))
+        // The Sniffies website treats 415 here as a photo that may contain text.
+        if (registered.status == 415) {
+            throw ApiError(415, "Sniffies rejected this chat photo (415). Sniffies shows this when a photo may contain text. Crop the text out or choose another photo.")
+        }
+        requireOK(registered, setOf(200, 201))
         noteChatPhoto(fileName)
         return fileName
     }

@@ -1,6 +1,11 @@
 package website.ctrlaltorion.opengriffies
 
 import android.net.Uri
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -206,7 +211,7 @@ fun EditProfileScreen(model: AppModel, accountKey: String? = null, onBack: () ->
             },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = CB.background, titleContentColor = CB.text),
         )
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             error?.let { Text(it, color = CB.danger, fontSize = 13.sp) }
             if (loading) {
                 Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = CB.blue) }
@@ -265,10 +270,18 @@ fun EditProfileScreen(model: AppModel, accountKey: String? = null, onBack: () ->
                         }
                     }
                     if (pickedPhotos.isNotEmpty()) {
-                        Text("Selected: ${pickedPhotos.size}", color = CB.text)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextButton(onClick = { pickedPhotos = emptyList() }, enabled = !photoBusy) { Text("Clear") }
-                            Button(onClick = ::addPickedPhotos, enabled = !photoBusy) { Text("Add to profile") }
+                        androidx.compose.foundation.lazy.LazyRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            items(pickedPhotos.size) { index ->
+                                AsyncImage(
+                                    model = pickedPhotos[index],
+                                    contentDescription = "Selected photo " + (index + 1),
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.size(72.dp).clip(RoundedCornerShape(10.dp)).background(CB.background),
+                                )
+                            }
                         }
                     }
                     Text("Tap a photo to make it your main one or remove it. New photos may show \"In review\" until Sniffies approves them.", color = CB.muted, fontSize = 12.sp)
@@ -331,6 +344,14 @@ fun EditProfileScreen(model: AppModel, accountKey: String? = null, onBack: () ->
                     }
                 }
             }
+        }
+        if (pickedPhotos.isNotEmpty()) {
+            ProfilePhotoUploadBar(
+                count = pickedPhotos.size,
+                busy = photoBusy,
+                onClear = { pickedPhotos = emptyList() },
+                onUpload = ::addPickedPhotos,
+            )
         }
     }
 
@@ -498,5 +519,24 @@ private fun OptionRow(label: String, selected: Boolean, enabled: Boolean = true,
     ) {
         Text(label, color = if (enabled) CB.text else CB.muted, modifier = Modifier.weight(1f))
         if (selected) SymIcon(R.drawable.sym_check, tint = CB.blue, modifier = Modifier.size(20.dp))
+    }
+}
+
+/** Pinned below the scrolling profile form, so uploading selected photos is always reachable. */
+@Composable
+internal fun ProfilePhotoUploadBar(count: Int, busy: Boolean, onClear: () -> Unit, onUpload: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(CB.card)
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        PhotoToolButton(R.drawable.sym_close, "Clear selected photos", enabled = !busy, onClick = onClear)
+        Box(Modifier.weight(1f)) {
+            PhotoSendButton(busy = busy, ready = count > 0, onSend = onUpload, label = if (count == 1) "Add 1 photo to profile" else "Add " + count + " photos to profile")
+        }
     }
 }

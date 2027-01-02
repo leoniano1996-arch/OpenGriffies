@@ -58,6 +58,10 @@ data class HttpResult(val status: Int, val body: String, val headerFields: Map<S
 }
 
 object HTTP {
+    /** Lets unit tests inspect requests. Always null in the app. */
+    @Volatile
+    internal var testTransport: ((Request) -> HttpResult)? = null
+
     /**
      * Cipher suites in the order Grindr's Android app (OkHttp) sends them.
      * Open Grind documents this list in its Grindr API notes.
@@ -133,7 +137,9 @@ object HTTP {
                 else -> null
             }
             builder.method(method, requestBody)
-            val call = clientFor(grindr).newCall(builder.build())
+            val request = builder.build()
+            testTransport?.let { return@withContext it(request) }
+            val call = clientFor(grindr).newCall(request)
             call.execute().use { response ->
                 val bytes = response.body?.bytes() ?: ByteArray(0)
                 return@withContext HttpResult(response.code, bytes.toString(Charsets.UTF_8), response.headers.toMultimap())

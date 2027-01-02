@@ -591,7 +591,10 @@ actor GrindrClient {
     /// `takenOnGrindr` uses the signed upload. Grindr then marks the photo as
     /// "Taken on Grindr" and adds its timestamp stamp, the same as a photo from
     /// the official in-app camera.
-    func sendPhoto(conversationId: String?, userId: String, jpeg: Data, takenOnGrindr: Bool = false) async throws -> String? {
+    func sendPhoto(conversationId: String?, userId: String, jpeg original: Data, takenOnGrindr: Bool = false) async throws -> String? {
+        let jpeg = try await Task.detached(priority: .userInitiated) {
+            try ImagePrep.grindrChatJPEG(original)
+        }.value
         var mediaId = 0
         var lastError: Error?
         for _ in 0..<2 {
@@ -610,7 +613,7 @@ actor GrindrClient {
                     let message = takenOnGrindr && !type.isEmpty
                         ? "Grindr did not accept the Taken on Grindr photo (\(type))."
                         : Self.errorMessage(upload)
-                    lastError = ApiError(status: upload.status == 0 ? 502 : upload.status, message: message)
+                    lastError = ApiError(status: upload.status == 0 ? 502 : upload.status, message: "Photo upload: " + message)
                     continue
                 }
                 if let id = JSON.object(upload.data).flatMap({ JSONValue.number($0["mediaId"]) }).map(Int.init), id > 0 {

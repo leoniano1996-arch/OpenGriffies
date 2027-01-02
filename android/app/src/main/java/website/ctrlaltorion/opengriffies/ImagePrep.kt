@@ -27,7 +27,11 @@ object ImagePrep {
         var sample = 1
         val longest = maxOf(bounds.outWidth, bounds.outHeight)
         while (longest / (sample * 2) >= 4096) sample *= 2
-        val options = BitmapFactory.Options().apply { inSampleSize = sample }
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = sample
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+            inPreferredColorSpace = android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.SRGB)
+        }
         var bitmap = BitmapFactory.decodeByteArray(data, 0, data.size, options)
             ?: throw ApiError(400, "That photo couldn't be read.")
         // Camera photos carry an orientation tag. Turn them upright before sending.
@@ -60,10 +64,50 @@ object ImagePrep {
             source
         }
         val out = ByteArrayOutputStream()
-        if (!scaled.compress(Bitmap.CompressFormat.JPEG, quality, out)) {
+        val flat = opaque(scaled)
+        val compressed = flat.compress(Bitmap.CompressFormat.JPEG, quality, out)
+        flat.recycle()
+        if (!compressed) {
             throw ApiError(400, "That photo couldn't be prepared.")
         }
         return out.toByteArray()
+    }
+
+    fun isJpeg(data: ByteArray): Boolean =
+        data.size >= 3 && data[0] == 0xFF.toByte() && data[1] == 0xD8.toByte() && data[2] == 0xFF.toByte()
+
+    /** Sniffies uploads are announced as image/jpeg; make sure the bytes really are JPEG. */
+    fun ensureJpeg(data: ByteArray): ByteArray = if (isJpeg(data)) data else jpeg(data)
+
+    /**
+     * Grindr's official Android client sends chat photos of at most 1024 px
+     * (ReGrind photo/encode.rs). Keep uploads within that size and under 1 MB.
+     */
+    fun grindrChatJpeg(data: ByteArray): ByteArray {
+        if (!isJpeg(data)) return jpeg(data, maxSide = 1024, quality = 85).let {
+            if (it.size <= 1024 * 1024) it else grindrChatJpeg(it)
+        }
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(data, 0, data.size, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw ApiError(400, "That photo couldn't be read.")
+        if (maxOf(bounds.outWidth, bounds.outHeight) <= 1024 && data.size <= 1024 * 1024) return data
+        var out = data
+        for (quality in listOf(85, 75, 65)) {
+            out = jpeg(data, maxSide = 1024, quality = quality)
+            if (out.size <= 1024 * 1024) break
+        }
+        return out
+    }
+
+    /** Draw onto white so transparent PNG/WebP areas don't turn black and HDR gain maps are dropped. */
+    private fun opaque(source: Bitmap): Bitmap {
+        val out = Bitmap.createBitmap(
+            source.width, source.height, Bitmap.Config.ARGB_8888, false,
+        )
+        val canvas = android.graphics.Canvas(out)
+        canvas.drawColor(android.graphics.Color.WHITE)
+        canvas.drawBitmap(source, 0f, 0f, null)
+        return out
     }
 
     /** Centre-cropped square thumbnail (Sniffies wants 120×120 beside each profile photo). */
@@ -143,7 +187,10 @@ object ImagePrep {
             cropped
         }
         val out = ByteArrayOutputStream()
-        if (!scaled.compress(Bitmap.CompressFormat.JPEG, quality, out)) {
+        val flat = opaque(scaled)
+        val compressed = flat.compress(Bitmap.CompressFormat.JPEG, quality, out)
+        flat.recycle()
+        if (!compressed) {
             throw ApiError(400, "That photo couldn't be prepared.")
         }
         return out.toByteArray()

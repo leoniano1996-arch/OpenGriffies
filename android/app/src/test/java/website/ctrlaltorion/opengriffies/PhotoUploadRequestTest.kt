@@ -63,7 +63,7 @@ class PhotoUploadRequestTest {
                         emptyMap(),
                     )
                 }
-                url.endsWith("/api/visitor/current/set-chat-photo") -> HttpResult(sniffiesRegisterStatus, "{}", emptyMap())
+                url.endsWith("/api/visitor/current/set-chat-photo") -> HttpResult(sniffiesRegisterStatus, if (sniffiesRegisterStatus == 415) """{"error":"rejected"}""" else "{}", emptyMap())
                 url.contains("/chat/media/upload") -> HttpResult(grindrUploadStatus, JSONObject().put("mediaId", 123).toString(), emptyMap())
                 else -> HttpResult(200, "{}", emptyMap())
             }
@@ -124,12 +124,18 @@ class PhotoUploadRequestTest {
     }
 
     @Test
-    fun sniffies415ExplainsPossibleTextInPhoto() = runBlocking {
+    fun sniffies415ReportsStepStatusAndBody() = runBlocking {
         capture(sniffiesRegisterStatus = 415)
         val error = runCatching { sniffies().uploadChatPhoto(image(format = Bitmap.CompressFormat.JPEG)) }.exceptionOrNull()
         assertTrue(error is ApiError)
         assertEquals(415, (error as ApiError).status)
-        assertTrue(error.message.contains("text"))
+        assertTrue(error.message, error.message.contains("415"))
+        assertTrue(error.message, error.message.contains("set-chat-photo"))
+        assertTrue(error.message, error.message.contains("rejected"))
+        assertFalse(error.message.contains("may contain text"))
+        val register = requests.first { it.url.endsWith("/api/visitor/current/set-chat-photo") }
+        assertEquals("application/json", register.contentType)
+        assertFalse(register.contentType!!.contains("charset"))
     }
 
     @Test
@@ -158,7 +164,7 @@ class PhotoUploadRequestTest {
         }.exceptionOrNull()
         assertTrue(error is ApiError)
         assertEquals(500, (error as ApiError).status)
-        assertTrue(error.message.startsWith("Photo upload:"))
+        assertTrue(error.message, error.message.startsWith("Photo upload: 500 at POST /v5/chat/media/upload"))
         assertFalse(requests.any { it.url.endsWith("/v4/chat/message/send") })
     }
 }

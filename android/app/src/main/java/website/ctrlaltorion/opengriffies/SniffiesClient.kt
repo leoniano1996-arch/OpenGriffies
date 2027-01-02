@@ -905,9 +905,17 @@ class SniffiesClient(session: SniffiesSession?, private val persist: (SniffiesSe
         return (0 until 32).map { chars[Random.nextInt(chars.length)] }.joinToString("")
     }
 
+    private fun uploadFailure(step: String, result: HttpResult): String {
+        val snippet = result.body.replace(Regex("\\s+"), " ").trim().take(120)
+        return "Photo upload: ${result.status} at $step: $snippet"
+    }
+
     private suspend fun s3Upload(group: String, fileName: String, image: ByteArray) {
         val jpeg = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { ImagePrep.ensureJpeg(image) }
-        val signed = requireOK(api("POST", "/api/upload-signature", JSONObject().put("fileName", fileName).put("photoGroup", group)))
+        val signed = api("POST", "/api/upload-signature", JSONObject().put("fileName", fileName).put("photoGroup", group))
+        if (signed.status != 200) {
+            throw ApiError(if (signed.status == 0) 502 else signed.status, uploadFailure("POST /api/upload-signature", signed))
+        }
         val meta = signed.json() ?: throw ApiError(502, "Sniffies did not accept the photo upload.")
         val target = meta.str("url")
         val key = meta.str("key")
@@ -916,7 +924,9 @@ class SniffiesClient(session: SniffiesSession?, private val persist: (SniffiesSe
             key.endsWith("/$fileName")
         if (!ok) throw ApiError(502, "Sniffies did not accept the photo upload.")
         val put = HTTP.send("PUT", target!!, listOf("Content-Type" to "image/jpeg"), jpeg, "Sniffies")
-        if (put.status !in listOf(200, 201, 204)) throw ApiError(502, "Photo upload failed.")
+        if (put.status !in listOf(200, 201, 204)) {
+            throw ApiError(if (put.status == 0) 502 else put.status, uploadFailure("PUT S3 photo", put))
+        }
     }
 
     private fun noteChatPhoto(name: String) {
@@ -938,11 +948,12 @@ class SniffiesClient(session: SniffiesSession?, private val persist: (SniffiesSe
         s3Upload("chat", fileName, jpeg)
         requireCurrentSession(expected)
         val registered = api("POST", "/api/visitor/current/set-chat-photo", JSONObject().put("fileName", fileName))
-        // The Sniffies website treats 415 here as a photo that may contain text.
-        if (registered.status == 415) {
-            throw ApiError(415, "Sniffies rejected this chat photo (415). Sniffies shows this when a photo may contain text. Crop the text out or choose another photo.")
+        if (registered.status !in setOf(200, 201)) {
+            throw ApiError(
+                if (registered.status == 0) 502 else registered.status,
+                uploadFailure("POST /api/visitor/current/set-chat-photo", registered),
+            )
         }
-        requireOK(registered, setOf(200, 201))
         noteChatPhoto(fileName)
         return fileName
     }

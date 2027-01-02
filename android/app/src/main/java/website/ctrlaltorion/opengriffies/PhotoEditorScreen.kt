@@ -15,7 +15,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -26,30 +25,40 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogWindowProvider
 
-/** Make the editor window fill the screen; its content then pads itself away from system bars. */
+/**
+ * Make the editor window fill the display and sit at the top-left.
+ *
+ * A Compose Dialog is otherwise centred. On an edge-to-edge phone the dialog can
+ * be as tall as the display while still being placed below the status bar, which
+ * pushes the bottom controls, including Send, off the screen. Pinning the window
+ * to the top keeps the whole editor on screen; the content then pads itself away
+ * from the system bars.
+ */
 @Composable
 internal fun FullScreenPhotoDialogWindow() {
     val view = LocalView.current
     SideEffect {
         val window = (view.parent as? DialogWindowProvider)?.window
         if (window != null) {
-            val params = window.attributes
+            androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+            val attrs = window.attributes
             val fill = android.view.WindowManager.LayoutParams.MATCH_PARENT
-            if (params.width != fill || params.height != fill) window.setLayout(fill, fill)
+            attrs.width = fill
+            attrs.height = fill
+            attrs.gravity = android.view.Gravity.TOP or android.view.Gravity.START
+            attrs.x = 0
+            attrs.y = 0
             if (android.os.Build.VERSION.SDK_INT >= 28) {
-                val attrs = window.attributes
-                val mode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-                if (attrs.layoutInDisplayCutoutMode != mode) {
-                    attrs.layoutInDisplayCutoutMode = mode
-                    window.attributes = attrs
-                }
+                attrs.layoutInDisplayCutoutMode =
+                    android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             }
+            window.attributes = attrs
+            window.setLayout(fill, fill)
         }
     }
 }
@@ -98,98 +107,96 @@ internal fun PhotoEditorScreen(
     onSend: () -> Unit,
     onCancel: () -> Unit,
 ) {
-    Layout(
-        content = {
-            Column(Modifier.fillMaxWidth().testTag("photo-editor-top")) {
-                Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "Add photo",
-                        color = CB.text,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
-                    )
-                    if (takenOnGrindrAvailable) {
-                        IconButton(
-                            onClick = { onStamp(!stamp) },
-                            enabled = !busy,
-                            modifier = Modifier.size(48.dp)
-                                .background(if (stamp) CB.blue else Color.Transparent, RoundedCornerShape(12.dp))
-                                .semantics {
-                                    contentDescription = "Taken on Grindr watermark"
-                                    role = Role.Switch
-                                    stateDescription = if (stamp) "On" else "Off"
-                                },
-                        ) {
-                            SymIcon(
-                                R.drawable.sym_photo_watermark,
-                                contentDescription = null,
-                                tint = if (stamp) CB.ink else CB.text,
-                                modifier = Modifier.size(22.dp),
-                            )
-                        }
-                    }
-                }
-                if (error != null) {
-                    Text(
-                        error,
-                        color = CB.danger,
-                        fontSize = 13.sp,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
-                    )
-                }
-            }
-            PhotoPreviewArea(
-                image,
-                error,
-                crop,
-                stamp,
-                onCrop,
-                Modifier.fillMaxSize().clipToBounds().padding(vertical = 4.dp).testTag("photo-editor-preview"),
-            )
-            Column(
-                Modifier.fillMaxWidth().background(CB.background).padding(top = 4.dp).testTag("photo-editor-bottom"),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Row(
-                    Modifier.fillMaxWidth().height(48.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    PhotoToolButton(R.drawable.sym_close, "Cancel", !busy, onCancel)
-                    PhotoToolButton(R.drawable.sym_photo_crop, "Crop", !busy && ready, onCropPreset)
-                    PhotoToolButton(R.drawable.sym_photo_flip, "Flip", !busy && ready, onFlip)
-                    PhotoToolButton(R.drawable.sym_photo_rotate, "Rotate", !busy && ready, onRotate)
-                    PhotoToolButton(R.drawable.sym_photo_reset, "Reset edits", !busy && canReset, onReset)
-                }
-                PhotoSendButton(busy, ready, onSend)
-            }
-        },
-        modifier = Modifier
+    // Column, not a custom layout that places the bottom controls at the measured
+    // bottom. The photo takes whatever is left after the bars. Send sits above the
+    // tool row, so a dialog that still extends under the gesture bar loses the
+    // tools first and Send stays visible.
+    Column(
+        Modifier
             .fillMaxSize()
             .background(CB.background)
             .safeDrawingPadding()
             .imePadding()
             .padding(horizontal = 8.dp, vertical = 6.dp)
             .testTag("photo-editor"),
-    ) { measurables, constraints ->
-        val w = if (constraints.hasBoundedWidth) constraints.maxWidth else constraints.minWidth
-        val h = if (constraints.hasBoundedHeight) constraints.maxHeight else constraints.minHeight
-        // Reserve the bottom controls and Send first; the photo only gets what is left.
-        val bottom = measurables[2].measure(Constraints(minWidth = w, maxWidth = w, maxHeight = h))
-        val top = measurables[0].measure(
-            Constraints(minWidth = w, maxWidth = w, maxHeight = (h - bottom.height).coerceAtLeast(0)),
+    ) {
+        Column(Modifier.fillMaxWidth().testTag("photo-editor-top")) {
+            Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Add photo",
+                    color = CB.text,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
+                )
+                if (takenOnGrindrAvailable) {
+                    IconButton(
+                        onClick = { onStamp(!stamp) },
+                        enabled = !busy,
+                        modifier = Modifier.size(48.dp)
+                            .background(if (stamp) CB.blue else Color.Transparent, RoundedCornerShape(12.dp))
+                            .semantics {
+                                contentDescription = "Taken on Grindr watermark"
+                                role = Role.Switch
+                                stateDescription = if (stamp) "On" else "Off"
+                            },
+                    ) {
+                        SymIcon(
+                            R.drawable.sym_photo_watermark,
+                            contentDescription = null,
+                            tint = if (stamp) CB.ink else CB.text,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                }
+            }
+            if (error != null) {
+                Text(
+                    error,
+                    color = CB.danger,
+                    fontSize = 13.sp,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
+                )
+            }
+        }
+        PhotoPreviewArea(
+            image,
+            error,
+            crop,
+            stamp,
+            onCrop,
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .clipToBounds()
+                .padding(vertical = 4.dp)
+                .testTag("photo-editor-preview"),
         )
-        val middleHeight = (h - bottom.height - top.height).coerceAtLeast(0)
-        val middle = measurables[1].measure(Constraints.fixed(w, middleHeight))
-        layout(w, h) {
-            top.placeRelative(0, 0)
-            middle.placeRelative(0, top.height)
-            bottom.placeRelative(0, h - bottom.height)
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(CB.background)
+                .navigationBarsPadding()
+                .padding(top = 4.dp)
+                .testTag("photo-editor-bottom"),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            PhotoSendButton(busy, ready, onSend)
+            Row(
+                Modifier.fillMaxWidth().height(48.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PhotoToolButton(R.drawable.sym_close, "Cancel", !busy, onCancel)
+                PhotoToolButton(R.drawable.sym_photo_crop, "Crop", !busy && ready, onCropPreset)
+                PhotoToolButton(R.drawable.sym_photo_flip, "Flip", !busy && ready, onFlip)
+                PhotoToolButton(R.drawable.sym_photo_rotate, "Rotate", !busy && ready, onRotate)
+                PhotoToolButton(R.drawable.sym_photo_reset, "Reset edits", !busy && canReset, onReset)
+            }
         }
     }
 }

@@ -608,12 +608,11 @@ actor GrindrClient {
                     )
                 }
                 guard [200, 201].contains(upload.status) else {
-                    let data = JSON.object(upload.data)
-                    let type = data?.str("type") ?? ""
-                    let message = takenOnGrindr && !type.isEmpty
-                        ? "Grindr did not accept the Taken on Grindr photo (\(type))."
-                        : Self.errorMessage(upload)
-                    lastError = ApiError(status: upload.status == 0 ? 502 : upload.status, message: "Photo upload: " + message)
+                    let step = takenOnGrindr ? "POST /v6/chat/media/upload" : "POST /v5/chat/media/upload"
+                    lastError = ApiError(
+                        status: upload.status == 0 ? 502 : upload.status,
+                        message: Self.uploadFailure(step: step, status: upload.status, data: upload.data)
+                    )
                     continue
                 }
                 if let id = JSON.object(upload.data).flatMap({ JSONValue.number($0["mediaId"]) }).map(Int.init), id > 0 {
@@ -630,7 +629,18 @@ actor GrindrClient {
         }
         // Keep it in your Grindr photo drawer too, as the official app does. Not required to send.
         _ = try? await call("PUT", "/v4/chat/media/drawer/\(mediaId)")
-        return try await deliver(conversationId: conversationId, userId: userId, type: "Image", body: ["mediaId": mediaId])
+        do {
+            return try await deliver(conversationId: conversationId, userId: userId, type: "Image", body: ["mediaId": mediaId])
+        } catch let error as ApiError {
+            let snippet = String(error.message.prefix(120))
+            throw ApiError(status: error.status, message: "Photo upload: \(error.status) at POST /v4/chat/message/send: \(snippet)")
+        }
+    }
+
+    private static func uploadFailure(step: String, status: Int, data: Data) -> String {
+        let text = String(data: data, encoding: .utf8) ?? ""
+        let snippet = text.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+        return "Photo upload: \(status) at \(step): \(String(snippet.prefix(120)))"
     }
 
     // MARK: Signed uploads (Taken on Grindr)

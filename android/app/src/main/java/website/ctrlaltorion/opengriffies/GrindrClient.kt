@@ -667,16 +667,14 @@ class GrindrClient(session: GrindrSession?, private val persist: (GrindrSession?
                     upload = result
                     break
                 }
-                val data = result.json()
-                val type = data?.str("type") ?: ""
-                val reason = if (takenOnGrindr && type.isNotEmpty()) {
-                    "Grindr did not accept the Taken on Grindr photo ($type)."
+                val step = if (takenOnGrindr) {
+                    "POST /v6/chat/media/upload"
                 } else {
-                    errorMessage(result)
+                    "POST /v5/chat/media/upload"
                 }
                 lastError = ApiError(
                     if (result.status == 0) 502 else result.status,
-                    "Photo upload: " + reason,
+                    uploadFailure(step, result),
                 )
             } catch (e: Exception) {
                 lastError = e
@@ -687,7 +685,16 @@ class GrindrClient(session: GrindrSession?, private val persist: (GrindrSession?
         if (mediaId <= 0) throw ApiError(502, "Grindr did not accept the photo upload.")
         // Keep it in your Grindr photo drawer too, as the official app does. Not required to send.
         try { call("PUT", "/v4/chat/media/drawer/$mediaId") } catch (e: Exception) { /* best effort */ }
-        return deliver(conversationId, userId, "Image", JSONObject().put("mediaId", mediaId))
+        return try {
+            deliver(conversationId, userId, "Image", JSONObject().put("mediaId", mediaId))
+        } catch (e: ApiError) {
+            throw ApiError(e.status, "Photo upload: ${e.status} at POST /v4/chat/message/send: ${e.message.take(120)}")
+        }
+    }
+
+    private fun uploadFailure(step: String, result: HttpResult): String {
+        val snippet = result.body.replace(Regex("\\s+"), " ").trim().take(120)
+        return "Photo upload: ${result.status} at $step: $snippet"
     }
 
     // MARK: Signed uploads (Taken on Grindr)

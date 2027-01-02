@@ -1013,6 +1013,16 @@ actor SniffiesClient {
         return try await deliver(conversationId: conversationId, userId: userId, body: text, file: nil)
     }
 
+    private static func uploadFailure(step: String, status: Int, data: Data) -> String {
+        let text = String(data: data, encoding: .utf8) ?? ""
+        let snippet = text.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+        return "Photo upload: \(status) at \(step): \(String(snippet.prefix(120)))"
+    }
+
+    private static func uploadFailure(step: String, result: HTTPResult) -> String {
+        uploadFailure(step: step, status: result.status, data: result.data)
+    }
+
     /// Upload a JPEG to Sniffies chat media, register it, and remember it in
     /// your saved chat photos so it shows in the Photo drawer.
     func uploadChatPhoto(jpeg: Data) async throws -> String {
@@ -1022,11 +1032,12 @@ actor SniffiesClient {
         try requireCurrentSession(version)
         // The upload lands in tmp/. Registering it moves it to the chat bucket.
         let registered = try await api("POST", "/api/visitor/current/set-chat-photo", body: ["fileName": fileName])
-        // The Sniffies website treats 415 here as a photo that may contain text.
-        if registered.status == 415 {
-            throw ApiError(status: 415, message: "Sniffies rejected this chat photo (415). Sniffies shows this when a photo may contain text. Crop the text out or choose another photo.")
+        if ![200, 201].contains(registered.status) {
+            throw ApiError(
+                status: registered.status == 0 ? 502 : registered.status,
+                message: Self.uploadFailure(step: "POST /api/visitor/current/set-chat-photo", result: registered)
+            )
         }
-        _ = try requireOK(registered, [200, 201])
         noteChatPhoto(fileName)
         return fileName
     }
@@ -1135,7 +1146,13 @@ actor SniffiesClient {
         let version = sessionVersion
         for _ in 0..<2 {
             try requireCurrentSession(version)
-            let signed = try requireOK(try await api("POST", "/api/upload-signature", body: ["fileName": fileName, "photoGroup": group]))
+            let signed = try await api("POST", "/api/upload-signature", body: ["fileName": fileName, "photoGroup": group])
+            if signed.status != 200 {
+                throw ApiError(
+                    status: signed.status == 0 ? 502 : signed.status,
+                    message: Self.uploadFailure(step: "POST /api/upload-signature", result: signed)
+                )
+            }
             guard let meta = JSON.object(signed.data),
                   let target = meta.str("url").flatMap(URL.init(string:)),
                   target.scheme == "https", target.host == Self.photoBucketHost,
@@ -1145,7 +1162,7 @@ actor SniffiesClient {
             do {
                 let put = try await HTTP.upload("PUT", target, headers: [("Content-Type", "image/jpeg")], body: jpeg, service: "Sniffies")
                 if [200, 201, 204].contains(put.status) { return }
-                lastFailure = "Photo upload failed (\(put.status))."
+                lastFailure = Self.uploadFailure(step: "PUT S3 photo", status: put.status, data: put.data)
             } catch {
                 lastFailure = "Photo upload failed: \(error.localizedDescription)"
             }

@@ -81,7 +81,7 @@ class PhotoEditorLayoutTest {
             ?: rule.activity.window.decorView
     }
 
-    private fun applySystemInsets() {
+    private fun applySystemInsets(navBottomDp: Int = 32) {
         val v = dialogView()
         val d = v.resources.displayMetrics.density
         val insets = androidx.core.view.WindowInsetsCompat.Builder()
@@ -91,7 +91,7 @@ class PhotoEditorLayoutTest {
             )
             .setInsets(
                 androidx.core.view.WindowInsetsCompat.Type.navigationBars(),
-                androidx.core.graphics.Insets.of(0, 0, 0, (32 * d).toInt()),
+                androidx.core.graphics.Insets.of(0, 0, 0, (navBottomDp * d).toInt()),
             )
             .build()
         rule.runOnUiThread { androidx.core.view.ViewCompat.dispatchApplyWindowInsets(v, insets) }
@@ -140,6 +140,7 @@ class PhotoEditorLayoutTest {
         val send = bounds { rule.onNodeWithText("Send") }
 
         assertTrue("send outside editor: " + send + " / " + editor, send.top >= editor.top - 1 && send.bottom <= editor.bottom + 1)
+        assertTrue("send should sit above the tool row", send.bottom <= bounds { rule.onNodeWithContentDescription("Cancel") }.top + 1)
         assertTrue("photo above preview area", image.top >= preview.top - 1 && image.bottom <= preview.bottom + 1)
         assertTrue("photo wider than preview area", image.left >= preview.left - 1 && image.right <= preview.right + 1)
         assertTrue("photo overlaps bottom controls", image.bottom <= bottom.top + 1)
@@ -255,5 +256,35 @@ class PhotoEditorLayoutTest {
         rule.onNodeWithText("Add 3 photos to profile").assertIsDisplayed().performClick()
         assertTrue(uploaded)
         capture("07-profile-upload-bar-font-1.5")
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h914dp-xxhdpi")
+    fun phonePortraitEdgeToEdge() {
+        open()
+        applySystemInsets(navBottomDp = 48)
+        check(0.75f)
+        val send = bounds { rule.onNodeWithText("Send") }
+        val cancel = bounds { rule.onNodeWithContentDescription("Cancel") }
+        assertTrue("send above tools", send.bottom <= cancel.top + 1)
+        val dialog = dialogView()
+        val density = dialog.resources.displayMetrics.density
+        assertTrue("send above 48dp nav bar", send.bottom <= dialog.height - 48 * density + 2)
+        capture("08-411x914-portrait-nav48")
+    }
+
+    @Test
+    @Config(qualifiers = "w914dp-h411dp-land-xxhdpi")
+    fun phoneLandscapeEdgeToEdge() {
+        open()
+        applySystemInsets(navBottomDp = 48)
+        check(0.75f)
+        val send = bounds { rule.onNodeWithText("Send") }
+        val cancel = bounds { rule.onNodeWithContentDescription("Cancel") }
+        assertTrue("send above tools", send.bottom <= cancel.top + 1)
+        val dialog = dialogView()
+        val density = dialog.resources.displayMetrics.density
+        assertTrue("send above 48dp nav bar", send.bottom <= dialog.height - 48 * density + 2)
+        capture("09-914x411-landscape-nav48")
     }
 }

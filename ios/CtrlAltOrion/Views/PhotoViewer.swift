@@ -370,6 +370,21 @@ struct PhotoCropView: View {
             .layoutPriority(-1)
 
             VStack(spacing: 6) {
+                Button {
+                    Task { await send() }
+                } label: {
+                    Text(sending ? "Sending…" : "Send")
+                        .font(.headline)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 34)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.regular)
+                .frame(height: 48)
+                .disabled(sending || source == nil)
+
                 HStack(spacing: 0) {
                     tool("Cancel", systemName: "xmark", enabled: !sending) { dismiss() }
                     Spacer(minLength: 0)
@@ -388,21 +403,6 @@ struct PhotoCropView: View {
                     }
                 }
                 .frame(height: 48)
-
-                Button {
-                    Task { await send() }
-                } label: {
-                    Text(sending ? "Sending…" : "Send")
-                        .font(.headline)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 34)
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.regular)
-                .frame(height: 48)
-                .disabled(sending || source == nil)
             }
             .fixedSize(horizontal: false, vertical: true)
             .layoutPriority(1)

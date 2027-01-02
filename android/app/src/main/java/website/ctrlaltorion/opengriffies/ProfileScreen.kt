@@ -232,6 +232,7 @@ fun ProfileScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = CB.blue, contentColor = CB.ink),
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text("Message", fontWeight = FontWeight.Bold) }
+                GrindrTapButton(model, card)
                 error?.let { Text(it, color = CB.danger, fontSize = 13.sp) }
                 val stats = profile?.stats ?: emptyList()
                 if (stats.isNotEmpty()) {

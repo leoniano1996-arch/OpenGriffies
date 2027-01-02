@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="grindr_tap">Enviar Tap</string>
+    <string name="grindr_tap_sending">Enviando Tap…</string>
+    <string name="grindr_tap_done">Tap registrado</string>
+    <string name="grindr_tap_friendly">Amistoso</string>
+    <string name="grindr_tap_hot">Atracción</string>
+    <string name="grindr_tap_looking">Buscando</string>
+    <string name="grindr_tap_success">Tap enviado.</string>
+    <string name="grindr_tap_mutual">Tap enviado. Esta persona también te envió uno.</string>
+    <string name="grindr_tap_already">Ya enviaste un Tap a este perfil en las últimas 24 horas.</string>
+    <string name="grindr_tap_signin">Inicia sesión en Grindr para enviar un Tap.</string>
+    <string name="grindr_tap_limit">Demasiados intentos. Espera un momento e inténtalo de nuevo.</string>
+    <string name="grindr_tap_error">No se pudo enviar el Tap (error %1$d).</string>
+    <string name="grindr_tap_failed">No se pudo enviar el Tap.</string>
+</resources>

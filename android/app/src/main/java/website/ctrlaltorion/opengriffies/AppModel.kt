@@ -1957,6 +1957,17 @@ class AppModel(context: Context) {
         cards = cards.filterNot { it.id == card.id && it.source == card.source }
     }
 
+    internal fun canSendGrindrTap(card: Card): Boolean {
+        if (card.source != Source.grindr) return false
+        val pid = GrindrTaps.recipient(card.id) ?: return false
+        return pid.toString() != grindr.profileId
+    }
+
+    internal suspend fun sendGrindrTap(card: Card, type: GrindrTapType): Boolean {
+        if (card.source != Source.grindr) throw ApiError(400, "Taps are only available on Grindr.")
+        return grindr.sendTap(card.id, type)
+    }
+
     // MARK: Photo drawer
 
     suspend fun drawerPhotos(): List<DrawerPhoto> {

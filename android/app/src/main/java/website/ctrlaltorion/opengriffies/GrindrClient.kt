@@ -989,6 +989,15 @@ class GrindrClient(session: GrindrSession?, private val persist: (GrindrSession?
         )
     }
 
+    /** Sends one tap. Returns true when the other person also tapped us. */
+    suspend fun sendTap(userId: String, type: GrindrTapType): Boolean {
+        val pid = GrindrTaps.recipient(userId) ?: throw ApiError(400, "Unknown profile.")
+        if (pid.toString() == session?.profileId) throw ApiError(400, "You can't tap your own profile.")
+        val result = call("POST", GrindrTaps.path, GrindrTaps.body(pid, type))
+        requireOK(result, setOf(200, 201, 204))
+        return result.json()?.bool("isMutual") == true
+    }
+
     /** Grindr only keeps a block for people you've chatted with, so a block that does not stick falls back to hiding the profile. */
     suspend fun block(userId: String) {
         val pid = otherId(userId, null) ?: throw ApiError(400, "Unknown profile.")

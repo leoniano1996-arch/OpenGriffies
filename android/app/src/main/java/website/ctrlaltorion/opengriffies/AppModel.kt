@@ -2618,4 +2618,6 @@ class AppModel(context: Context) {
         if (status !in 200..299 || bytes.isEmpty()) throw ApiError(502, "Could not load that photo.")
         return bytes
     }
+
+    internal fun communityGroupsGrindr(): GrindrClient = grindr
 }

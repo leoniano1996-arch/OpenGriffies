@@ -1363,4 +1363,15 @@ class GrindrClient(session: GrindrSession?, private val persist: (GrindrSession?
             // Read receipts are best effort.
         }
     }
+
+    internal suspend fun groupsRequest(method: String, path: String, body: JSONObject? = null): HttpResult {
+        val expected = session
+        val result = call(method, path, body)
+        val current = session
+        if (expected == null || current == null || expected.profileId != current.profileId) {
+            throw ApiError(409, "Grindr session changed. Reopen this view.")
+        }
+        return result
+    }
+
 }

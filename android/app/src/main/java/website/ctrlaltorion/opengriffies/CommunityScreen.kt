@@ -67,6 +67,11 @@ fun CommunityScreen(
     onOpenHarem: () -> Unit,
     onOpenPhoto: (List<String>) -> Unit,
 ) {
+    var groupsSelected by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    if (groupsSelected) {
+        CommunityGroupsHost(model, onOpenProfile, onOpenPhoto) { groupsSelected = false }
+        return
+    }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val generation = remember { model.sniffiesInboxGeneration }
@@ -112,6 +117,7 @@ fun CommunityScreen(
             },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = CB.background, titleContentColor = CB.text),
         )
+        CommunitySectionSwitch(groups = false) { groupsSelected = it }
         if (model.sniffiesEmail == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text("The community chat comes from your Sniffies account.\nSign in to Sniffies first.", color = CB.muted, textAlign = TextAlign.Center)

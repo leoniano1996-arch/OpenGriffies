@@ -1472,4 +1472,17 @@ class SniffiesClient(session: SniffiesSession?, private val persist: (SniffiesSe
             .put("isPending", false)
         requireOK(api("POST", "/api/v2/visitor/current/set-profile-photo", body), setOf(200, 201))
     }
+
+    // Minimal bridge to the existing authenticated transport for Community > Groups.
+    internal val groupsSession: Any? get() = session
+
+    internal suspend fun groupsRequest(
+        method: String,
+        path: String,
+        body: JSONObject? = null,
+        query: List<Pair<String, String>> = emptyList(),
+    ): HttpResult = api(method, path, body, query)
+
+    internal suspend fun groupsLocation(): LatLng = ensureCoords()
+
 }

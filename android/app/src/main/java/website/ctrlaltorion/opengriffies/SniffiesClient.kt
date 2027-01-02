@@ -1110,6 +1110,12 @@ class SniffiesClient(session: SniffiesSession?, private val persist: (SniffiesSe
 
     suspend fun places(at: LatLng?): List<Place> = normalizePlaces(mapFeed(at))
 
+    /**
+     * The raw map feed (POST /api/post-authentication) for the Nearby map: the same
+     * nearbyVisitors, places and groups the Sniffies website draws on its map.
+     */
+    internal suspend fun nearbyMapFeed(at: LatLng?): JSONObject = mapFeed(at)
+
     suspend fun place(placeId: String): PlaceDetail {
         if (!IDs.isSniffies(placeId)) throw ApiError(400, "Unknown place.")
         val result = requireOK(api("GET", "/api/place/metadata", query = listOf("placeId" to placeId)))

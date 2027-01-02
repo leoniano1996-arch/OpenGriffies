@@ -1137,6 +1137,15 @@ class GrindrClient(session: GrindrSession?, private val persist: (GrindrSession?
     }
 
     /** How many Right Now posts the account may use. Zero means none. */
+    /**
+     * Nearby Right Now posts (GET /v4/rightnow/feed). Items carry the lat/lon Grindr shows
+     * for each post. Read-only.
+     */
+    internal suspend fun rightNowFeed(): JSONObject {
+        val result = requireOK(call("GET", "/v4/rightnow/feed?sort=NEWEST"))
+        return result.json() ?: throw ApiError(502, "Grindr returned an unreadable Right Now feed.")
+    }
+
     suspend fun rightNowEntitlements(): Int {
         val result = call("GET", "/v1/entitlements")
         if (result.status != 200) return 0

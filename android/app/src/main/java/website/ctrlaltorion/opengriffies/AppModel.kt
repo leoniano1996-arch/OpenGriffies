@@ -1053,6 +1053,16 @@ class AppModel(context: Context) {
         WidgetSync.handle(appContext, this, all)
     }
 
+    // MARK: Nearby map
+
+    /** The point the app is using (home, pin or live), for centering the Nearby map. */
+    internal fun nearbyMapCenter(): LatLng? = gridPoint()
+
+    internal fun nearbyMapSniffiesAccounts(): List<Pair<String, SniffiesClient>> =
+        activeSniffiesAccounts().map { it.first.key to it.second }
+
+    internal val nearbyMapGrindr: GrindrClient? get() = if (grindr.signedIn) grindr else null
+
     // MARK: Places and community
 
     fun refreshPlaces() {

@@ -732,6 +732,8 @@ fun GridScreen(
     onHarem: () -> Unit,
     onViews: () -> Unit,
     onMap: () -> Unit,
+    onOpenChat: (ChatTarget) -> Unit = {},
+    onOpenPlace: (Place) -> Unit = {},
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     val shown = ProfileSorting.sortCards(
@@ -861,6 +863,7 @@ fun GridScreen(
             },
         )
         WarningBanner(model.gridWarnings)
+        NearbyMapHost(model, onOpen, onOpenChat, onOpenPlace) {
         SearchSortRow(
             query = query,
             onQuery = { query = it },
@@ -936,6 +939,7 @@ fun GridScreen(
                     }
                 }
             }
+        }
         }
     }
         }

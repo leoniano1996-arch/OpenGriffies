@@ -1,0 +1,168 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<link rel="stylesheet" href="maplibre-gl.css">
+<style>
+  html, body, #map { margin: 0; height: 100%; background: #0b0b0b; }
+  .maplibregl-ctrl-attrib { font: 10px system-ui; }
+  .pin { position: relative; width: 38px; height: 38px; border-radius: 50%; background: #2a2a2a center/cover no-repeat;
+         border: 2.5px solid #87d9f5; box-shadow: 0 1px 4px rgba(0,0,0,.6); box-sizing: border-box; }
+  .pin.place, .pin.group { width: 30px; height: 30px; border-radius: 8px; border-color: #c9a6ff; }
+  .pin .badge { position: absolute; right: -4px; bottom: -4px; width: 14px; height: 14px; border-radius: 50%;
+         border: 1.5px solid #0b0b0b; box-sizing: border-box; }
+  .pin .glyph { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+         color: #fff; font: 600 13px system-ui; text-shadow: 0 1px 2px #000; }
+  .pin .online { position: absolute; left: -3px; top: -3px; width: 10px; height: 10px; border-radius: 50%;
+         background: #4cd964; border: 1.5px solid #0b0b0b; box-sizing: border-box; }
+  .cluster { display: flex; align-items: center; justify-content: center; border-radius: 50%; color: #fff;
+         font: 700 12px system-ui; background: rgba(30,30,30,.92); border: 2.5px solid #ddd; box-sizing: border-box;
+         box-shadow: 0 1px 4px rgba(0,0,0,.6); }
+  .me { width: 16px; height: 16px; border-radius: 50%; background: #2f8cff; border: 3px solid #fff; box-shadow: 0 0 0 4px rgba(47,140,255,.3); }
+</style>
+<script src="maplibre-gl.js"></script>
+</head>
+<body>
+<div id="map"></div>
+<script>
+  // Nearby map. Kotlin calls init(), setPins(), setCenter(); taps and moves go back to AndroidNearbyMap.
+  const post = (msg) => { try { AndroidNearbyMap.postMessage(JSON.stringify(msg)); } catch (e) {} };
+  let map = null;
+  let fellBack = false;
+  let pins = [];
+  let markers = [];
+  let me = null;
+  let meMarker = null;
+  let loaded = false;
+
+  const fallbackStyle = {
+    version: 8,
+    sources: { osm: { type: "raster", tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"], tileSize: 256,
+      attribution: "© OpenStreetMap contributors" } },
+    layers: [ { id: "bg", type: "background", paint: { "background-color": "#0b0b0b" } }, { id: "osm", type: "raster", source: "osm" } ]
+  };
+
+  const COLORS = { sniffies: "#87d9f5", rightnow: "#ff9f0a", places: "#c9a6ff" };
+
+  function miles(a, b) {
+    const r = 3958.8, dLat = (b.lat - a.lat) * Math.PI / 180, dLng = (b.lng - a.lng) * Math.PI / 180;
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * Math.PI / 180) * Math.cos(b.lat * Math.PI / 180) * Math.sin(dLng / 2) ** 2;
+    return 2 * r * Math.asin(Math.sqrt(h));
+  }
+
+  function reportMove() {
+    if (!map) return;
+    const c = map.getCenter();
+    const b = map.getBounds();
+    const radius = miles({ lat: c.lat, lng: c.lng }, { lat: b.getNorth(), lng: c.lng });
+    post({ type: "move", lat: c.lat, lng: c.lng, radius: radius, zoom: map.getZoom() });
+  }
+
+  function clearMarkers() { markers.forEach(m => m.remove()); markers = []; }
+
+  function pinElement(p) {
+    const el = document.createElement("div");
+    el.className = "pin" + (p.kind === "place" || p.kind === "group" ? " " + p.kind : "");
+    el.style.borderColor = COLORS[p.layer] || "#fff";
+    if (p.photo) {
+      el.style.backgroundImage = "url(\"" + p.photo.replace(/"/g, "") + "\")";
+    } else {
+      const g = document.createElement("div");
+      g.className = "glyph";
+      g.textContent = p.kind === "place" ? "◆" : p.kind === "group" ? "★" : (p.name ? p.name[0].toUpperCase() : "•");
+      el.appendChild(g);
+    }
+    const badge = document.createElement("div");
+    badge.className = "badge";
+    badge.style.background = COLORS[p.layer] || "#fff";
+    el.appendChild(badge);
+    if (p.online) { const o = document.createElement("div"); o.className = "online"; el.appendChild(o); }
+    el.addEventListener("click", (e) => { e.stopPropagation(); post({ type: "pin", key: p.key }); });
+    return el;
+  }
+
+  function clusterElement(group) {
+    const size = Math.min(52, 32 + Math.round(Math.log(group.length) * 6));
+    const el = document.createElement("div");
+    el.className = "cluster";
+    el.style.width = size + "px"; el.style.height = size + "px";
+    el.textContent = group.length > 99 ? "99+" : String(group.length);
+    const layers = new Set(group.map(p => p.layer));
+    if (layers.size === 1) el.style.borderColor = COLORS[[...layers][0]];
+    el.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (map.getZoom() >= 16.5) {
+        post({ type: "cluster", keys: group.map(p => p.key) });
+      } else {
+        const lngs = group.map(p => p.lng), lats = group.map(p => p.lat);
+        map.fitBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]],
+          { padding: 60, maxZoom: Math.min(17, map.getZoom() + 3), duration: 400 });
+      }
+    });
+    return el;
+  }
+
+  // Screen-space clustering: pins closer than ~44 px join one cluster.
+  function render() {
+    if (!map || !loaded) return;
+    clearMarkers();
+    const cell = 44;
+    const cells = new Map();
+    pins.forEach(p => {
+      const pt = map.project([p.lng, p.lat]);
+      const k = Math.floor(pt.x / cell) + ":" + Math.floor(pt.y / cell);
+      if (!cells.has(k)) cells.set(k, []);
+      cells.get(k).push(p);
+    });
+    cells.forEach(group => {
+      if (group.length === 1) {
+        const p = group[0];
+        markers.push(new maplibregl.Marker({ element: pinElement(p), anchor: "center" }).setLngLat([p.lng, p.lat]).addTo(map));
+      } else {
+        const lat = group.reduce((s, p) => s + p.lat, 0) / group.length;
+        const lng = group.reduce((s, p) => s + p.lng, 0) / group.length;
+        markers.push(new maplibregl.Marker({ element: clusterElement(group), anchor: "center" }).setLngLat([lng, lat]).addTo(map));
+      }
+    });
+    if (me) {
+      if (!meMarker) {
+        const el = document.createElement("div"); el.className = "me";
+        meMarker = new maplibregl.Marker({ element: el, anchor: "center" });
+      }
+      meMarker.setLngLat([me.lng, me.lat]).addTo(map);
+    }
+  }
+
+  function init(style, lat, lng, zoom) {
+    me = { lat: lat, lng: lng };
+    map = new maplibregl.Map({
+      container: "map", style: style || fallbackStyle, center: [lng, lat], zoom: zoom || 13,
+      attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false,
+    });
+    map.touchZoomRotate.disableRotation();
+    map.on("load", () => { loaded = true; render(); post({ type: "ready" }); reportMove(); });
+    map.on("moveend", () => { render(); reportMove(); });
+    map.on("error", (e) => {
+      const status = e && e.error && e.error.status;
+      if (!fellBack && (status == 403 || status == 401 || status == 400)) {
+        fellBack = true;
+        try { map.setStyle(fallbackStyle); } catch (err) {}
+      }
+    });
+  }
+
+  function setPins(json) {
+    try { pins = JSON.parse(json) || []; } catch (e) { pins = []; }
+    render();
+  }
+
+  function setCenter(lat, lng, zoom) {
+    me = { lat: lat, lng: lng };
+    if (!map) return;
+    map.flyTo({ center: [lng, lat], zoom: zoom || map.getZoom(), speed: 1.6 });
+    render();
+  }
+</script>
+</body>
+</html>

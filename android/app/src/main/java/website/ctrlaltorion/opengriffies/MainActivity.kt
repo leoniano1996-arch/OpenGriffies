@@ -396,6 +396,8 @@ fun Root(
                             onHarem = { stack = stack + Screen.Harem },
                             onViews = { stack = stack + Screen.Views },
                             onMap = { stack = stack + Screen.MapPicker },
+                            onOpenChat = { stack = stack + Screen.Chat(it) },
+                            onOpenPlace = { stack = stack + Screen.PlaceDetail(it) },
                         )
                         1 -> ChatsScreen(
                             model = model,

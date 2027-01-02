@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nearby_map_profiles">Profiles</string>
+    <string name="nearby_map_map">Map</string>
+    <string name="nearby_map_layer_sniffies">Sniffies</string>
+    <string name="nearby_map_layer_rightnow">Right Now</string>
+    <string name="nearby_map_layer_places">Places</string>
+    <string name="nearby_map_refresh">Refresh map</string>
+    <string name="nearby_map_recenter">Center on my location</string>
+    <string name="nearby_map_updated_now">Updated just now</string>
+    <string name="nearby_map_updated_min">Updated %1$d min ago</string>
+    <string name="nearby_map_updated_never">Not updated yet</string>
+    <string name="nearby_map_loading">Loading map…</string>
+    <string name="nearby_map_empty">Nothing with a map location around here.</string>
+    <string name="nearby_map_signin">Sign in to Sniffies or Grindr to see the map.</string>
+    <string name="nearby_map_no_location">The app has no location yet. Choose one from the location icon.</string>
+    <string name="nearby_map_open_profile">View profile</string>
+    <string name="nearby_map_chat">Chat</string>
+    <string name="nearby_map_open_place">View place</string>
+    <string name="nearby_map_close">Close</string>
+    <string name="nearby_map_years">%1$d years</string>
+    <string name="nearby_map_miles">%1$s mi</string>
+    <string name="nearby_map_online">Online</string>
+    <string name="nearby_map_seen_min">Seen %1$d min ago</string>
+    <string name="nearby_map_seen_hours">Seen %1$d h ago</string>
+    <string name="nearby_map_seen_days">Seen %1$d d ago</string>
+    <string name="nearby_map_hosting">Hosting</string>
+    <string name="nearby_map_rightnow_label">Right Now</string>
+    <string name="nearby_map_place">Place</string>
+    <string name="nearby_map_event">Event</string>
+    <string name="nearby_map_visitors">%1$d here now</string>
+    <string name="nearby_map_attendees">%1$d attending</string>
+    <string name="nearby_map_cluster_title">%1$d here</string>
+    <string name="nearby_map_sniffies_profile">Sniffies profile</string>
+    <string name="nearby_map_grindr_profile">Grindr profile</string>
+    <string name="nearby_map_approximate">Approximate locations, as shown by Sniffies and Grindr.</string>
+    <string name="nearby_map_count">%1$d on the map</string>
+</resources>

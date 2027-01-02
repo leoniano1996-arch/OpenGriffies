@@ -184,6 +184,7 @@ private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
 
 @Composable
 fun Chip(label: String, on: Boolean, onClick: () -> Unit) {
+    val compact = LocalCompactChip.current
     val background by androidx.compose.animation.animateColorAsState(if (on) CB.blue.copy(alpha = 0.18f) else CB.card, label = "chipBackground")
     val border by androidx.compose.animation.animateColorAsState(if (on) CB.blue.copy(alpha = 0.7f) else CB.line, label = "chipBorder")
     androidx.compose.foundation.layout.Row(
@@ -192,8 +193,8 @@ fun Chip(label: String, on: Boolean, onClick: () -> Unit) {
             .background(background)
             .border(1.dp, border, RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
-            .heightIn(min = 40.dp)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .heightIn(min = if (compact) 40.dp else 44.dp)
+            .padding(horizontal = if (compact) 10.dp else 14.dp, vertical = if (compact) 4.dp else 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
     ) {

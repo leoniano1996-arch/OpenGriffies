@@ -1,4 +1,5 @@
 package website.ctrlaltorion.opengriffies
+import androidx.compose.foundation.shape.CircleShape
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -88,7 +89,7 @@ fun HaremScreen(model: AppModel, onBack: () -> Unit, onOpen: (HaremProfile) -> U
             SearchSortRow(
                 query = query,
                 onQuery = { query = it },
-                placeholder = "Search saved profiles",
+                placeholder = if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f) tr("Buscar", "Search") else "Search saved profiles",
                 sort = model.haremSort,
                 options = listOf(ProfileSort.Saved, ProfileSort.Distance, ProfileSort.Online, ProfileSort.Name, ProfileSort.RecentChat),
                 onSort = { model.updateHaremSort(it) },
@@ -108,10 +109,10 @@ fun HaremScreen(model: AppModel, onBack: () -> Unit, onOpen: (HaremProfile) -> U
             }
         } else {
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 110.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-                contentPadding = PaddingValues(2.dp),
+                columns = GridCells.Fixed(if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f) 2 else 3),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(8.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
                 items(sorted, key = { it.id }) { item ->
@@ -127,13 +128,14 @@ fun HaremScreen(model: AppModel, onBack: () -> Unit, onOpen: (HaremProfile) -> U
 @Composable
 private fun HaremCell(model: AppModel, item: HaremProfile, onClick: () -> Unit) {
     val presence = model.presenceFor(item.source, item.userId)
-    Box(
+    Column(
         Modifier
-            .aspectRatio(1f)
-            .clip(RoundedCornerShape(2.dp))
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
             .background(CB.card)
-            .clickable { onClick() },
+            .clickable(role = androidx.compose.ui.semantics.Role.Button) { onClick() },
     ) {
+      Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
         val file = item.photos.firstOrNull()?.let { File(model.haremPhotoPath(it)) }
         if (file != null && file.exists()) {
             AsyncImage(
@@ -146,30 +148,34 @@ private fun HaremCell(model: AppModel, item: HaremProfile, onClick: () -> Unit) 
             SymIcon(R.drawable.sym_person, tint = CB.muted, modifier = Modifier.align(Alignment.Center).size(36.dp))
         }
         Box(Modifier.align(Alignment.TopStart).padding(5.dp)) { SourceTag(item.source) }
-        SymIcon(R.drawable.sym_favorite_fill, tint = CB.danger, modifier = Modifier.align(Alignment.TopEnd).padding(5.dp).size(16.dp))
+        Box(
+            Modifier.align(Alignment.TopEnd).padding(4.dp).size(24.dp).clip(CircleShape)
+                .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.72f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            SymIcon(R.drawable.sym_favorite_fill, tint = CB.danger, modifier = Modifier.size(16.dp))
+        }
+      }
         val parts = ArrayList<String>()
         if (item.name.isNotEmpty()) parts.add(item.name)
         item.age?.let { parts.add(it.toString()) }
         val caption = parts.joinToString(" · ").ifEmpty { item.source.label }
-        Box(
-            Modifier
-                .align(Alignment.BottomStart)
-                .fillMaxWidth()
-                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color.Transparent, androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.75f))))
-                .padding(6.dp),
+        Column(
+            Modifier.fillMaxWidth().background(CB.card).padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Column {
-                Text(
-                    caption,
-                    style = LocalTextStyle.current.copy(
-                        color = androidx.compose.ui.graphics.Color.White,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    ).onlineGlow(presence.isOnline()),
-                    maxLines = 1,
-                )
-                PresenceInfo(presence, overlay = true)
-            }
+            Text(
+                caption,
+                style = LocalTextStyle.current.copy(
+                    color = CB.text,
+                    fontSize = 14.sp,
+                    lineHeight = 18.sp,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+                maxLines = 2,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+            PresenceInfo(presence, grid = true)
         }
     }
 }
@@ -209,7 +215,7 @@ fun HaremProfileScreen(
             actions = { Box(Modifier.padding(end = 12.dp)) { SourceTag(item.source) } },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = CB.background, titleContentColor = CB.text),
         )
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val photos = item.photos.mapNotNull { name -> File(model.haremPhotoPath(name)).takeIf { it.exists() } }
             if (photos.isEmpty()) {
                 Box(Modifier.fillMaxWidth().aspectRatio(4f / 5f).background(CB.card), contentAlignment = Alignment.Center) {
@@ -230,9 +236,9 @@ fun HaremProfileScreen(
             val saved = SimpleDateFormat("MMM d, h:mm a", Locale.US).format(Date(item.savedAt))
             IconLabel(R.drawable.sym_favorite, "Saved $saved", color = CB.muted, fontSize = 12.sp)
             for (row in item.stats.filterNot { it.label == "Distance" }) {
-                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                    Text(row.label, color = CB.muted, modifier = Modifier.weight(1f))
-                    Text(row.value, color = CB.text, textAlign = TextAlign.End)
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(row.label, color = CB.muted, modifier = Modifier.weight(0.8f))
+                    Text(row.value, color = CB.text, textAlign = TextAlign.End, modifier = Modifier.weight(1.2f))
                 }
             }
             val reference = ProfileLinks.display(item.source, item.userId)

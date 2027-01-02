@@ -1,4 +1,6 @@
 package website.ctrlaltorion.opengriffies
+
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.animation.animateContentSize
 
 import android.Manifest
@@ -113,6 +115,14 @@ import java.util.Locale
 
 // MARK: Shared pieces
 
+private var consumedNearbyReselect = 0
+private var consumedChatsReselect = 0
+
+@Composable
+private fun Modifier.verticalScrollCompat(): Modifier =
+    this.verticalScroll(androidx.compose.foundation.rememberScrollState())
+
+
 internal fun Modifier.scrollToTopShortcut(enabled: Boolean, onScroll: () -> Unit): Modifier =
     onPreviewKeyEvent { event ->
         if (!enabled || event.key != Key.DirectionUp || !event.isCtrlPressed || !event.isShiftPressed ||
@@ -151,7 +161,7 @@ fun IndividualAIToggle(model: AppModel, conversationId: String?) {
     if (conversationId == null) {
         Text(
             "AI Off",
-            color = CB.muted.copy(alpha = 0.5f),
+            color = CB.muted,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
             modifier = Modifier
@@ -295,10 +305,10 @@ fun SignInCard(model: AppModel, source: Source, onEditProfile: (() -> Unit)? = n
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(12.dp))
             .background(CB.card)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(if (LocalCompactSettings.current) 0.dp else 14.dp),
+        verticalArrangement = Arrangement.spacedBy(if (LocalCompactSettings.current) 6.dp else 10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(
@@ -518,7 +528,7 @@ fun BrowserSignInDialog(
         onDismissRequest = onClose,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        Column(Modifier.fillMaxSize().background(CB.background)) {
+        Column(Modifier.fillMaxSize().background(CB.background).safeDrawingPadding()) {
             Row(
                 Modifier.fillMaxWidth().padding(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -735,6 +745,15 @@ fun GridScreen(
     val showScrollToTop = shown.size > 12
     val scrollToTop: () -> Unit = { scope.launch { gridState.scrollToItem(0) } }
     var locationMenu by remember { mutableStateOf(false) }
+    var overflow by remember { mutableStateOf(false) }
+    val openAbout = LocalOpenAbout.current
+    val reselect = TabReselect.nearby
+    LaunchedEffect(reselect) {
+        if (reselect > consumedNearbyReselect) {
+            consumedNearbyReselect = reselect
+            gridState.scrollToItem(0)
+        }
+    }
     LaunchedEffect(Unit) { model.refreshGrindrViews() }
 
     fun useLive() {
@@ -759,11 +778,6 @@ fun GridScreen(
             title = { Text("Nearby", fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() }) },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = CB.background, titleContentColor = CB.text),
             actions = {
-                if (showScrollToTop) {
-                    IconButton(onClick = scrollToTop) {
-                        Icon(painterResource(R.drawable.ic_scroll_newest), contentDescription = stringResource(R.string.nearby_scroll_top), tint = CB.text)
-                    }
-                }
                 Box {
                     IconButton(onClick = { locationMenu = true }) {
                         SymIcon(
@@ -802,35 +816,6 @@ fun GridScreen(
                         )
                     }
                 }
-                IconButton(onClick = onViews) {
-                    Box {
-                        SymIcon(R.drawable.sym_local_fire_department, contentDescription = "Recent views", tint = CB.text)
-                        val total = model.grindrViews?.total ?: 0
-                        if (total > 0) {
-                            Text(
-                                minOf(total, 99).toString(),
-                                color = CB.ink,
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.align(Alignment.TopEnd).clip(RoundedCornerShape(50)).background(CB.grindr).padding(horizontal = 4.dp),
-                            )
-                        }
-                    }
-                }
-                IconButton(onClick = onHarem) {
-                    Box {
-                        SymIcon(R.drawable.sym_favorite, tint = CB.danger)
-                        if (model.harem.isNotEmpty()) {
-                            Text(
-                                model.harem.size.toString(),
-                                color = CB.ink,
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.align(Alignment.TopEnd).clip(RoundedCornerShape(50)).background(CB.danger).padding(horizontal = 4.dp),
-                            )
-                        }
-                    }
-                }
                 IconButton(onClick = onFilters) {
                     Box {
                         SymIcon(R.drawable.sym_tune, contentDescription = "Filters", tint = CB.text)
@@ -838,17 +823,41 @@ fun GridScreen(
                             Text(
                                 model.filters.count.toString(),
                                 color = CB.ink,
-                                fontSize = 9.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.align(Alignment.TopEnd).clip(RoundedCornerShape(50)).background(CB.blue).padding(horizontal = 4.dp),
                             )
                         }
                     }
                 }
-                IconButton(onClick = { model.refreshGrid() }) {
-                    SymIcon(R.drawable.sym_refresh, contentDescription = stringResource(R.string.nearby_refresh), tint = CB.text)
+                Box {
+                    IconButton(onClick = { overflow = true }) {
+                        SymIcon(R.drawable.sym_more_vert, contentDescription = tr("Más opciones", "More options"), tint = CB.text)
+                    }
+                    DropdownMenu(expanded = overflow, onDismissRequest = { overflow = false }) {
+                        DropdownMenuItem(
+                            text = { Text(tr("Actualizar", "Refresh")) },
+                            leadingIcon = { SymIcon(R.drawable.sym_refresh, contentDescription = null, tint = CB.text) },
+                            onClick = { overflow = false; model.refreshGrid() },
+                        )
+                        val views = model.grindrViews?.total ?: 0
+                        DropdownMenuItem(
+                            text = { Text(tr("Visitas recientes", "Recent views") + if (views > 0) " (" + views + ")" else "") },
+                            leadingIcon = { SymIcon(R.drawable.sym_local_fire_department, contentDescription = null, tint = CB.text) },
+                            onClick = { overflow = false; onViews() },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(tr("Favoritos (Harem)", "Favorites (Harem)") + if (model.harem.isNotEmpty()) " (" + model.harem.size + ")" else "") },
+                            leadingIcon = { SymIcon(R.drawable.sym_favorite, contentDescription = null, tint = CB.danger) },
+                            onClick = { overflow = false; onHarem() },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(tr("Acerca de", "About")) },
+                            leadingIcon = { SymIcon(R.drawable.sym_info, contentDescription = null, tint = CB.text) },
+                            onClick = { overflow = false; openAbout() },
+                        )
+                    }
                 }
-                AboutInfoButton()
             },
         )
         WarningBanner(model.gridWarnings)
@@ -884,6 +893,14 @@ fun GridScreen(
                 TextButton(onClick = { model.resetFilters() }) { Text("Clear filters", color = CB.blue, fontSize = 12.sp) }
             }
         }
+        RefreshableListArea(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            refreshing = model.loadingGrid && model.cards.isNotEmpty(),
+            onRefresh = { model.refreshGrid() },
+            showTop = gridState.firstVisibleItemIndex > 0,
+            topDescription = stringResource(R.string.nearby_scroll_top),
+            onTop = scrollToTop,
+        ) {
         when {
             model.loadingGrid && model.cards.isEmpty() -> {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -891,7 +908,7 @@ fun GridScreen(
                 }
             }
             shown.isEmpty() && model.gridLoadedOnce && !model.loadingGrid -> {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxSize().verticalScrollCompat(), contentAlignment = Alignment.Center) {
                     Text(
                         if (query.isNotBlank()) "No loaded profile matches this search." + (if (searchedRef != null) "\nUse Open profile to load it by its link." else "")
                         else if (model.filters.isActive) "No one matches these filters." else "No one here yet.\nTap refresh, or turn on Live location.",
@@ -903,10 +920,10 @@ fun GridScreen(
             else -> {
                 androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
                     state = gridState,
-                    columns = androidx.compose.foundation.lazy.grid.GridCells.Adaptive(minSize = 110.dp),
+                    columns = if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f) androidx.compose.foundation.lazy.grid.GridCells.Fixed(2) else androidx.compose.foundation.lazy.grid.GridCells.Fixed(3),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    contentPadding = PaddingValues(8.dp),
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     items(shown, key = { it.id }) { card ->
@@ -921,6 +938,7 @@ fun GridScreen(
             }
         }
     }
+        }
 }
 
 fun cardCaption(card: Card): String {
@@ -943,15 +961,17 @@ fun CardCell(card: Card, accent: Color? = null, presence: PresenceRecord? = null
     )
     val identity = card.name.ifBlank { card.source.label }
     val openLabel = stringResource(R.string.inbox_open_profile, identity)
-    Box(
+    Column(
         Modifier
-            .aspectRatio(1f)
-            .clip(RoundedCornerShape(16.dp))
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
             .background(CB.card)
             .onFocusChanged { focused = it.isFocused }
+            .border(if (focused) 3.dp else 0.5.dp, if (focused) CB.blue else CB.line, RoundedCornerShape(12.dp))
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { if (cardCaption(card).isBlank()) contentDescription = openLabel },
     ) {
+      Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
         RemoteImage(
             card.photo,
             modifier = Modifier.fillMaxSize(),
@@ -965,7 +985,7 @@ fun CardCell(card: Card, accent: Color? = null, presence: PresenceRecord? = null
             Text(
                 card.unread.toString(),
                 color = CB.ink,
-                fontSize = 10.sp,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
@@ -979,7 +999,7 @@ fun CardCell(card: Card, accent: Color? = null, presence: PresenceRecord? = null
             Text(
                 label,
                 color = GrindrHostingPurple,
-                fontSize = 10.sp,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
@@ -989,29 +1009,26 @@ fun CardCell(card: Card, accent: Color? = null, presence: PresenceRecord? = null
                     .padding(horizontal = 6.dp, vertical = 2.dp),
             )
         }
+      }
         Column(
-            Modifier
-                .align(Alignment.BottomStart)
-                .fillMaxWidth()
-                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f))))
-                .padding(6.dp),
+            Modifier.fillMaxWidth().background(CB.card).padding(horizontal = 7.dp, vertical = 5.dp),
+            verticalArrangement = Arrangement.spacedBy(1.dp),
         ) {
             val caption = listOfNotNull(card.name.takeIf { it.isNotEmpty() }, card.age?.toString()).joinToString(" · ")
-            if (caption.isNotEmpty()) {
-                Text(
-                    caption,
-                    style = TextStyle(
-                        color = Color.White,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    ).onlineGlow(status.isOnline()),
-                    maxLines = 1,
-                )
-            }
-            PresenceInfo(status, overlay = true)
-        }
-        if (focused) {
-            Box(Modifier.matchParentSize().border(3.dp, CB.blue, RoundedCornerShape(16.dp)))
+            Text(
+                caption.ifEmpty { identity },
+                style = LocalTextStyle.current.copy(
+                    color = CB.text,
+                    fontSize = 14.sp,
+                    lineHeight = 18.sp,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+                maxLines = 2,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+            val cardStatus = if (status.distanceState == DistanceState.unknown && status.distanceMiles == null && card.distanceMiles != null)
+                status.copy(distanceState = DistanceState.visible, distanceMiles = card.distanceMiles) else status
+            PresenceInfo(cardStatus, grid = true)
         }
     }
 }
@@ -1040,6 +1057,13 @@ fun ChatsScreen(model: AppModel, onOpen: (Conversation) -> Unit, onOpenProfile: 
         "${stringResource(filter.label)} · ${model.accountShortName(accountFilter)}"
     }
     val scrollToTop: () -> Unit = { scrollScope.launch { listState.scrollToItem(0) } }
+    val reselect = TabReselect.chats
+    LaunchedEffect(reselect) {
+        if (reselect > consumedChatsReselect) {
+            consumedChatsReselect = reselect
+            listState.scrollToItem(0)
+        }
+    }
     Column(
         Modifier.fillMaxSize().background(CB.background).onPreviewKeyEvent { event ->
             if (showFilters || !event.isCtrlPressed || event.isAltPressed || event.isMetaPressed) {
@@ -1057,11 +1081,6 @@ fun ChatsScreen(model: AppModel, onOpen: (Conversation) -> Unit, onOpenProfile: 
             title = { Text(stringResource(R.string.inbox_title), fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() }) },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = CB.background, titleContentColor = CB.text),
             actions = {
-                if (list.size > 12) {
-                    IconButton(onClick = scrollToTop) {
-                        Icon(painterResource(R.drawable.ic_scroll_newest), contentDescription = stringResource(R.string.inbox_scroll_top), tint = CB.text)
-                    }
-                }
                 Box {
                     IconButton(onClick = { showFilters = true }, modifier = Modifier.semantics { stateDescription = filterLabel }) {
                         SymIcon(R.drawable.sym_filter_list, contentDescription = stringResource(R.string.inbox_filter), tint = CB.text)
@@ -1118,9 +1137,17 @@ fun ChatsScreen(model: AppModel, onOpen: (Conversation) -> Unit, onOpenProfile: 
                 value = chatQuery,
                 onValueChange = { chatQuery = it },
                 placeholder = "Search chats by name or message",
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
             )
         }
+        RefreshableListArea(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            refreshing = model.loadingChats && model.conversations.isNotEmpty(),
+            onRefresh = { if (!model.loadingChats) model.refreshChats() },
+            showTop = listState.firstVisibleItemIndex > 0,
+            topDescription = stringResource(R.string.inbox_scroll_top),
+            onTop = scrollToTop,
+        ) {
         when {
             model.conversations.isEmpty() && model.loadingChats -> {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -1128,7 +1155,7 @@ fun ChatsScreen(model: AppModel, onOpen: (Conversation) -> Unit, onOpenProfile: 
                 }
             }
             model.conversations.isEmpty() -> {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxSize().verticalScrollCompat(), contentAlignment = Alignment.Center) {
                     Text(
                         stringResource(R.string.inbox_empty),
                         color = CB.muted,
@@ -1185,6 +1212,7 @@ fun ChatsScreen(model: AppModel, onOpen: (Conversation) -> Unit, onOpenProfile: 
             }
         }
     }
+        }
 }
 
 private enum class InboxFilter(val label: Int) {
@@ -1226,6 +1254,7 @@ private fun ConversationRow(
         if (pinned) CB.card else CB.background,
         label = "conversationBackground",
     )
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalMinimumInteractiveComponentSize provides 44.dp) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(rowBackground).padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1237,9 +1266,9 @@ private fun ConversationRow(
                 .onFocusChanged { profileFocused = it.isFocused }
                 .clickable(role = Role.Button, onClick = onOpenProfile)
                 .semantics { contentDescription = profileLabel }
-                .padding(horizontal = 8.dp, vertical = 4.dp),
+                .padding(horizontal = 4.dp, vertical = 4.dp),
         ) {
-            Avatar(convo.photo, convo.source, presence.isOnline(), seed = convo.userId, ring = accent)
+            Avatar(convo.photo, convo.source, presence.isOnline(), size = 40, seed = convo.userId, ring = accent)
         }
         Column(
             Modifier.weight(1f)
@@ -1248,21 +1277,18 @@ private fun ConversationRow(
                 .onFocusChanged { chatFocused = it.isFocused }
                 .clickable(role = Role.Button, onClick = onClick)
                 .semantics { if (chatState != null) stateDescription = chatState }
-                .padding(start = 4.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp),
+                .padding(start = 4.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(1.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                SourceTag(convo.source, tint = accent)
-                if (accountLabel != null) {
-                    Text(accountLabel, color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                }
                 if (pinned) {
                     Icon(painterResource(R.drawable.ic_chat_pin), contentDescription = null, tint = CB.blue, modifier = Modifier.size(14.dp))
                 }
                 Text(
                     title,
-                    style = LocalTextStyle.current.copy(color = CB.text, fontWeight = FontWeight.SemiBold).onlineGlow(presence.isOnline()),
-                    maxLines = 1,
+                    style = LocalTextStyle.current.copy(color = CB.text, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold),
+                    maxLines = 2,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
                 Text(timeAgo(convo.lastAt), color = CB.muted, fontSize = 12.sp)
@@ -1274,6 +1300,8 @@ private fun ConversationRow(
                     preview,
                     color = if (convo.unread > 0) CB.text else CB.muted,
                     fontSize = 14.sp,
+                    lineHeight = 18.sp,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     maxLines = 1,
                     modifier = Modifier.weight(1f),
                 )
@@ -1285,6 +1313,7 @@ private fun ConversationRow(
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier
+                            .padding(start = 6.dp)
                             .clip(RoundedCornerShape(50))
                             .background(CB.blue)
                             .padding(horizontal = 7.dp, vertical = 2.dp)
@@ -1292,7 +1321,13 @@ private fun ConversationRow(
                     )
                 }
             }
-            PresenceInfo(presence, compact = true)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                SourceTag(convo.source, tint = accent)
+                if (accountLabel != null) {
+                    Text(accountLabel, color = accent, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold)
+                }
+                PresenceInfo(presence, compact = true, modifier = Modifier.weight(1f))
+            }
         }
         if (onSetPinned != null) {
             Box {
@@ -1300,9 +1335,10 @@ private fun ConversationRow(
                     onClick = { showOptions = true },
                     modifier = Modifier
                         .then(if (optionsFocused) Modifier.border(2.dp, CB.blue, CircleShape) else Modifier)
-                        .onFocusChanged { optionsFocused = it.isFocused },
+                        .onFocusChanged { optionsFocused = it.isFocused }
+                        .size(44.dp),
                 ) {
-                    SymIcon(R.drawable.sym_more_vert, contentDescription = stringResource(R.string.inbox_chat_options, displayName), tint = CB.muted)
+                    SymIcon(R.drawable.sym_more_vert, contentDescription = stringResource(R.string.inbox_chat_options, displayName), tint = CB.muted, modifier = Modifier.size(20.dp))
                 }
                 DropdownMenu(expanded = showOptions, onDismissRequest = { showOptions = false }) {
                     DropdownMenuItem(
@@ -1315,6 +1351,7 @@ private fun ConversationRow(
                 }
             }
         }
+    }
     }
 }
 
@@ -1441,8 +1478,13 @@ fun ChatScreen(
             delay(6_000)
         }
     }
-    LaunchedEffect(messages.size) {
-        if (messages.isNotEmpty()) listState.animateScrollToItem(messages.size - 1)
+    val imeHeight = keyboardHeight()
+    val lastMessageId = messages.lastOrNull()?.id
+    LaunchedEffect(messages.size, lastMessageId, imeHeight > 0) {
+        if (messageNeedle.isEmpty() && shownMessages.isNotEmpty()) {
+            androidx.compose.runtime.withFrameNanos { }
+            listState.scrollToItem(shownMessages.lastIndex)
+        }
     }
 
     fun send() {
@@ -1470,7 +1512,7 @@ fun ChatScreen(
         }
     }
 
-    Column(Modifier.fillMaxSize().background(CB.background)) {
+    Column(Modifier.fillMaxSize().background(CB.background).composerInsets()) {
         TopAppBar(
             navigationIcon = {
                 IconButton(onClick = onBack) {
@@ -1484,11 +1526,11 @@ fun ChatScreen(
                     modifier = Modifier.clickable { onOpenProfile(model.cardFor(target)) },
                 ) {
                     val presence = model.presenceFor(target.source, target.userId)
-                    Avatar(model.photoFor(target), target.source, presence.isOnline(), size = 28, seed = target.userId, ring = chatAccent)
+                    Avatar(model.photoFor(target), target.source, presence.isOnline(), size = 30, seed = target.userId, ring = chatAccent)
                     Column {
                         Text(
                             target.title,
-                            style = LocalTextStyle.current.copy(fontWeight = FontWeight.Bold, color = CB.text).onlineGlow(if (presence.online != null) presence.isOnline() else model.onlineFor(target)),
+                            style = LocalTextStyle.current.copy(fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, color = CB.text).onlineGlow(if (presence.online != null) presence.isOnline() else model.onlineFor(target)),
                             maxLines = 1,
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         )
@@ -1504,7 +1546,7 @@ fun ChatScreen(
                 if (photoMessages.isNotEmpty()) {
                     TextButton(onClick = { showChatPhotos = true }) { Text("Photos") }
                 }
-                Box(Modifier.padding(end = 12.dp)) {
+                Box(Modifier.padding(end = 4.dp)) {
                     if (model.individualAIEnabled) {
                         IndividualAIToggle(model, target.conversationId)
                     } else {
@@ -1519,7 +1561,7 @@ fun ChatScreen(
                 value = messageQuery,
                 onValueChange = { messageQuery = it },
                 placeholder = "Search in this chat",
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
             )
             if (messageNeedle.isNotEmpty()) {
                 Text(
@@ -1537,8 +1579,8 @@ fun ChatScreen(
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     if (loaded && messages.isEmpty()) {
                         item {
@@ -1595,7 +1637,7 @@ fun ChatScreen(
             Modifier
                 .fillMaxWidth()
                 .background(CB.background)
-                .padding(horizontal = 10.dp, vertical = 8.dp),
+                .padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -1617,7 +1659,7 @@ fun ChatScreen(
                 onClick = { send() },
                 enabled = !sending && draft.isNotBlank(),
                 colors = ButtonDefaults.buttonColors(containerColor = chatAccent, contentColor = CB.ink),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
             ) {
                 Text(if (sending) "Sending…" else "Send", fontWeight = FontWeight.Bold)
             }
@@ -1675,16 +1717,16 @@ fun Bubble(
         horizontalArrangement = if (message.mine) Arrangement.End else Arrangement.Start,
     ) {
         Column(
-            Modifier.widthIn(max = 280.dp),
+            Modifier.widthIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp * 0.88f).dp),
             horizontalAlignment = if (message.mine) Alignment.End else Alignment.Start,
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = Arrangement.spacedBy(1.dp),
         ) {
             val text = message.text
             if (message.image.isNotEmpty()) {
                 // Photos stay as a small picture tile in the chat. Tap to open full size.
                 RemoteImage(
                     message.image,
-                    modifier = Modifier.size(150.dp).clip(RoundedCornerShape(14.dp)),
+                    modifier = Modifier.size(180.dp, 130.dp).clip(RoundedCornerShape(10.dp)),
                     fill = true,
                     privacy = true,
                     onTap = onOpenPhoto,
@@ -1692,7 +1734,7 @@ fun Bubble(
             } else if (text.isNullOrEmpty() && message.at != null) {
                 // A photo message whose file could not be read: keep a small icon row.
                 Box(
-                    Modifier.size(150.dp).clip(RoundedCornerShape(18.dp)).background(CB.card),
+                    Modifier.size(120.dp, 80.dp).clip(RoundedCornerShape(10.dp)).background(CB.card),
                     contentAlignment = Alignment.Center,
                 ) {
                     SymIcon(R.drawable.sym_image, contentDescription = "Photo", tint = CB.muted, modifier = Modifier.size(36.dp))
@@ -1701,12 +1743,12 @@ fun Bubble(
             if (!text.isNullOrEmpty()) {
                 val links = remember(text) { ProfileLinks.linksIn(text) }
                 val bubbleModifier = Modifier
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(12.dp))
                     .background(if (message.mine) accent else CB.card)
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
                     .clearAndSetSemantics { contentDescription = if (message.mine) "You: $text" else "From contact: $text" }
                 if (links.isEmpty()) {
-                    Text(text, color = if (message.mine) CB.ink else CB.text, modifier = bubbleModifier)
+                    Text(text, color = if (message.mine) CB.ink else CB.text, fontSize = 14.sp, lineHeight = 19.sp, modifier = bubbleModifier)
                 } else {
                     val context = LocalContext.current
                     val linkColor = if (message.mine) CB.ink else CB.blue
@@ -1724,7 +1766,7 @@ fun Bubble(
                     }
                     ClickableText(
                         text = annotated,
-                        style = LocalTextStyle.current.copy(color = if (message.mine) CB.ink else CB.text),
+                        style = LocalTextStyle.current.copy(color = if (message.mine) CB.ink else CB.text, fontSize = 14.sp, lineHeight = 19.sp),
                         modifier = bubbleModifier,
                         onClick = { offset ->
                             val hit = annotated.getStringAnnotations("link", offset, offset).firstOrNull() ?: return@ClickableText
@@ -1741,9 +1783,9 @@ fun Bubble(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 message.at?.let {
-                    Text(DateFormat.getTimeFormat(LocalContext.current).format(Date(it)), color = CB.muted, fontSize = 10.sp)
+                    Text(DateFormat.getTimeFormat(LocalContext.current).format(Date(it)), color = CB.muted, fontSize = 11.sp)
                 }
-                if (seen) Text("· Seen", color = CB.muted, fontSize = 10.sp)
+                if (seen) Text("· Seen", color = CB.muted, fontSize = 11.sp)
             }
         }
     }

@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package website.ctrlaltorion.opengriffies
 
 import androidx.compose.foundation.background
@@ -93,6 +95,7 @@ fun PresenceInfo(
     modifier: Modifier = Modifier,
     compact: Boolean = false,
     overlay: Boolean = false,
+    grid: Boolean = false,
     detailed: Boolean = false,
     showDistance: Boolean = true,
 ) {
@@ -109,35 +112,39 @@ fun PresenceInfo(
     if (status == null && distance == null) return
     val normal = if (overlay) Color.White else CB.muted
     val green = if (overlay) Color(0xFF6FF29A) else PresenceGreen
-    val size = if (overlay) 10.sp else if (compact) 11.sp else if (detailed) 14.sp else 12.sp
+    val size = if (overlay || compact) 11.sp else if (detailed) 14.sp else 12.sp
 
-    if (overlay || detailed) {
+    if (overlay || detailed || grid) {
         Column(modifier, verticalArrangement = Arrangement.spacedBy(if (detailed) 4.dp else 1.dp)) {
             if (status != null) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (online) Box(Modifier.size(if (detailed) 9.dp else 6.dp).background(green, CircleShape))
-                    Text(status, color = if (online) green else normal, fontSize = size, lineHeight = if (overlay) 12.sp else 17.sp,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(status, color = if (online) green else normal, fontSize = size, lineHeight = if (detailed) 18.sp else 15.sp)
                 }
             }
             if (distance != null) {
                 val hiddenPrevious = detailed && record.distanceState != DistanceState.visible && record.distanceMiles != null
                 val prefix = if (hiddenPrevious) (if (PresenceText.spanish(locale)) "Distancia oculta: " else "Distance hidden: ") else ""
                 Text(prefix + distance, color = normal, fontSize = if (detailed) 13.sp else size,
-                    lineHeight = if (overlay) 12.sp else 17.sp, maxLines = if (detailed) 2 else 1, overflow = TextOverflow.Ellipsis)
+                    lineHeight = if (detailed) 18.sp else 15.sp)
             }
         }
     } else {
-        Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (online) Box(Modifier.size(7.dp).background(green, CircleShape))
+        androidx.compose.foundation.layout.FlowRow(
+            modifier = modifier,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.Center,
+        ) {
             if (status != null) {
-                Text(status, color = if (online) green else normal, fontSize = size, lineHeight = if (compact) 13.sp else 16.sp,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (online) Box(Modifier.size(6.dp).background(green, CircleShape))
+                    Text(status, color = if (online) green else normal, fontSize = size,
+                        lineHeight = if (compact) 14.sp else 16.sp)
+                }
             }
             if (distance != null) {
                 Text((if (status != null) "· " else "") + distance, color = normal, fontSize = size,
-                    lineHeight = if (compact) 13.sp else 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false))
+                    lineHeight = if (compact) 14.sp else 16.sp)
             }
         }
     }

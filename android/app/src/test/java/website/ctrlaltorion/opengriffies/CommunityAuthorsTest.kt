@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.MutableState
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
@@ -352,15 +353,24 @@ class CommunityAuthorsTest {
         rule.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
         settle()
 
-        rule.onNodeWithText("Alex").assertIsDisplayed()
-        rule.onNodeWithText("28 years · 0.7 mi").assertIsDisplayed()
-        rule.onNodeWithText("Online").assertIsDisplayed()
-        rule.onNodeWithText("Sniffies · 0002").assertIsDisplayed()
-        rule.onNodeWithText("29 years").assertIsDisplayed()
+        rule.onNode(hasScrollToIndexAction()).performScrollToIndex(2)
+        settle(2)
+        rule.onNodeWithText("Alex, 28").assertIsDisplayed()
+        rule.onNodeWithText("0.7 mi ·").assertIsDisplayed()
+        rule.onNode(hasText("En línea ·") or hasText("Online ·")).assertIsDisplayed()
+        rule.onNodeWithText("Coffee and weekend hikes").assertIsDisplayed()
+        rule.onNode(hasScrollToIndexAction()).performScrollToIndex(1)
+        settle(2)
+        rule.onNodeWithText("New in town, 29").assertIsDisplayed()
+        rule.onNode(hasScrollToIndexAction()).performScrollToIndex(2)
+        settle(2)
         assertTrue(images.contains(photo(1, "-thumb")))
         capture("community", rule.activity.window.decorView)
 
-        runBlocking { CommunityAuthors.load(model) }
+        // The screen's background loader may still be filling in full profiles.
+        // Pulling up the same author again must reuse the cached batch.
+        settle(4)
+        assertEquals("Alex", CommunityAuthors.card(model, first).name)
         assertEquals(1, count("/api/user/partials"))
 
         rule.onAllNodesWithContentDescription("View profile photo of Alex", useUnmergedTree = true).onFirst().performClick()
@@ -371,7 +381,7 @@ class CommunityAuthorsTest {
         rule.onNodeWithContentDescription("Close photo").performClick()
         settle(2)
 
-        rule.onNodeWithText("Alex").performClick()
+        rule.onNodeWithText("Alex, 28").performClick()
         settle(1)
         assertEquals(id(0), openedProfile?.id)
         assertEquals("Alex", openedProfile?.name)

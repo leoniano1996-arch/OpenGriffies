@@ -109,9 +109,9 @@ fun SearchSortRow(
     onSearch: (() -> Unit)? = null,
 ) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         SearchField(query, onQuery, placeholder, Modifier.weight(1f), onSearch)
         SortSelector(sort, options, onSort)

@@ -57,7 +57,7 @@ object CB {
         @Composable get() = if (LocalIncreasedContrast.current) Color(0xFF8B8B8B) else Color(0xFF2A2A2A)
     val text = Color(0xFFF5F5F5)
     val muted: Color
-        @Composable get() = if (LocalIncreasedContrast.current) Color(0xFFE0E0E0) else Color(0xFF9A9A9A)
+        @Composable get() = if (LocalIncreasedContrast.current) Color(0xFFE0E0E0) else Color(0xFFB8B8B8)
     val blue = Color(0xFF87D9F5)
     val ink = Color(0xFF0B1A2E)
     val danger = Color(0xFFFF6B6B)
@@ -199,6 +199,23 @@ private fun OpenGriffiesMaterialTheme(content: @Composable () -> Unit) {
             surfaceContainerHighest = Color(0xFF2A2B2E),
             surfaceTint = Color.Transparent,
         ),
+        typography = androidx.compose.material3.Typography(
+            displayLarge = androidx.compose.ui.text.TextStyle(fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.sp),
+            displayMedium = androidx.compose.ui.text.TextStyle(fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.sp),
+            displaySmall = androidx.compose.ui.text.TextStyle(fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.sp),
+            headlineLarge = androidx.compose.ui.text.TextStyle(fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.sp),
+            headlineMedium = androidx.compose.ui.text.TextStyle(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.sp),
+            headlineSmall = androidx.compose.ui.text.TextStyle(fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp),
+            titleLarge = androidx.compose.ui.text.TextStyle(fontSize = 18.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp),
+            titleMedium = androidx.compose.ui.text.TextStyle(fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp),
+            titleSmall = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp),
+            bodyLarge = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.Normal, letterSpacing = 0.sp),
+            bodyMedium = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.Normal, letterSpacing = 0.sp),
+            bodySmall = androidx.compose.ui.text.TextStyle(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Normal, letterSpacing = 0.sp),
+            labelLarge = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.sp),
+            labelMedium = androidx.compose.ui.text.TextStyle(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.sp),
+            labelSmall = androidx.compose.ui.text.TextStyle(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.sp),
+        ),
         shapes = androidx.compose.material3.Shapes(
             extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
             small = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
@@ -236,7 +253,7 @@ fun SourceTag(source: Source, tint: Color? = null) {
             source.label,
             style = TextStyle(
                 color = CB.text,
-                fontSize = 10.sp,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,
                 shadow = Shadow(Color.Black.copy(alpha = 0.85f), Offset.Zero, 4f),
             ),

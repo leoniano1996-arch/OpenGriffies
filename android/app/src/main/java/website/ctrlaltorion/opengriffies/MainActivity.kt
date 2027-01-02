@@ -1,5 +1,10 @@
 package website.ctrlaltorion.opengriffies
 
+import androidx.compose.ui.unit.sp
+
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.imePadding
+
 import androidx.compose.ui.unit.dp
 
 import androidx.compose.ui.text.style.TextOverflow
@@ -245,10 +250,11 @@ fun Root(
         ) { (shownStack, shownTab, shownSignedIn) ->
         val shownScreen = shownStack.lastOrNull()
         if (shownScreen == Screen.NeglaxAbout) {
-            NeglaxAboutScreen(onBack = { stack = stack.dropLast(1) })
+            DetailScreenInsets { NeglaxAboutScreen(onBack = { stack = stack.dropLast(1) }) }
         } else if (!shownSignedIn) {
             WelcomeScreen(model)
         } else if (shownScreen != null) {
+          DetailScreenInsets {
             when (shownScreen) {
                 is Screen.Profile -> ProfileScreen(
                     model = model,
@@ -316,6 +322,7 @@ fun Root(
                     onOpenProfile = { stack = stack + Screen.Profile(it) },
                 )
             }
+          }
         } else {
             Scaffold(
                 containerColor = CB.background,
@@ -333,14 +340,14 @@ fun Root(
                         NavigationBarItem(
                             colors = LocalNavItemColors.current,
                             selected = shownTab == 0,
-                            onClick = { tab = 0 },
+                            onClick = { if (tab == 0) TabReselect.nearby++ else tab = 0 },
                             icon = { SymIcon(R.drawable.sym_explore, contentDescription = "Nearby") },
-                            label = { Text("Nearby", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            label = { BottomNavLabel("Nearby") },
                         )
                         NavigationBarItem(
                             colors = LocalNavItemColors.current,
                             selected = shownTab == 1,
-                            onClick = { tab = 1 },
+                            onClick = { if (tab == 1) TabReselect.chats++ else tab = 1 },
                             icon = {
                                 if (model.unreadTotal > 0) {
                                     BadgedBox(badge = { Badge { Text(model.unreadTotal.toString()) } }) {
@@ -350,28 +357,29 @@ fun Root(
                                     SymIcon(R.drawable.sym_chat_bubble, contentDescription = "Chats")
                                 }
                             },
-                            label = { Text("Chats", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            label = { BottomNavLabel("Chats") },
                         )
                         NavigationBarItem(
                             colors = LocalNavItemColors.current,
                             selected = shownTab == 2,
                             onClick = { tab = 2 },
                             icon = { SymIcon(R.drawable.sym_location_on, contentDescription = "Places") },
-                            label = { Text("Places", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            label = { BottomNavLabel("Places") },
                         )
                         NavigationBarItem(
+                            modifier = Modifier.weight(if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.2f) 1.5f else 1.15f),
                             colors = LocalNavItemColors.current,
                             selected = shownTab == 3,
                             onClick = { tab = 3 },
                             icon = { SymIcon(R.drawable.sym_groups, contentDescription = "Community") },
-                            label = { Text("Community", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            label = { BottomNavLabel("Community") },
                         )
                         NavigationBarItem(
                             colors = LocalNavItemColors.current,
                             selected = shownTab == 4,
                             onClick = { tab = 4 },
                             icon = { SymIcon(R.drawable.sym_person, contentDescription = "Accounts") },
-                            label = { Text("Accounts", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            label = { BottomNavLabel("Accounts") },
                         )
                     }
                     }
@@ -379,7 +387,7 @@ fun Root(
                     }
                 },
             ) { pad ->
-                Box(Modifier.padding(pad).fillMaxSize()) {
+                Box(Modifier.padding(pad).consumeWindowInsets(pad).imePadding().fillMaxSize()) {
                     when (shownTab) {
                         0 -> GridScreen(
                             model = model,

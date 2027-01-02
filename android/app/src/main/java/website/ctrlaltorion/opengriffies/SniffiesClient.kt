@@ -1238,6 +1238,12 @@ class SniffiesClient(session: SniffiesSession?, private val persist: (SniffiesSe
                 } catch (e: Exception) {
                     throw ApiError(502, "Sniffies returned unreadable community profiles.")
                 }
+                if (CommunityAuthorParser.debugLogging) {
+                    val fields = CommunityDetails.fields(entries).joinToString(", ")
+                    fields.chunked(3000).forEach { chunk ->
+                        android.util.Log.d("CommunityAuthors", "/api/user/partials returned fields: " + chunk)
+                    }
+                }
                 for (entry in entries) {
                     val id = entry.str("_id") ?: entry.str("id") ?: continue
                     if (id in wanted) out[id] = CommunityAuthorParser.user(id, entry, homeCoords)

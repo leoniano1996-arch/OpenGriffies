@@ -1,4 +1,5 @@
 package website.ctrlaltorion.opengriffies
+import androidx.compose.foundation.border
 
 import android.content.Intent
 import android.net.Uri
@@ -89,9 +90,13 @@ fun PlacesScreen(model: AppModel, onOpen: (Place) -> Unit) {
             },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = CB.background, titleContentColor = CB.text),
         )
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        androidx.compose.runtime.CompositionLocalProvider(
+            LocalCompactChip provides true,
+        ) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Chip("Most popular", sort == 0) { sort = 0 }
             Chip("Closest", sort == 1) { sort = 1 }
+        }
         }
         WarningBanner(model.placeWarnings)
         when {
@@ -111,9 +116,9 @@ fun PlacesScreen(model: AppModel, onOpen: (Place) -> Unit) {
             else -> {
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = 150.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(8.dp),
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     items(sorted, key = { it.id }) { place -> AnimItem { PlaceCard(place) { onOpen(place) } } }
@@ -128,11 +133,13 @@ private fun PlaceCard(place: Place, onClick: () -> Unit) {
     val context = LocalContext.current
     Column(
         Modifier
-            .clip(RoundedCornerShape(20.dp))
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .border(0.5.dp, CB.line, RoundedCornerShape(12.dp))
             .background(CB.card)
             .clickable(role = androidx.compose.ui.semantics.Role.Button) { onClick() },
     ) {
-        Box(Modifier.fillMaxWidth().aspectRatio(4f / 3f).background(CB.card)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 10f).background(CB.card)) {
             if (place.photo.isNotEmpty()) {
                 AsyncImage(
                     model = place.photo.firstOrNull(),
@@ -143,32 +150,30 @@ private fun PlaceCard(place: Place, onClick: () -> Unit) {
             } else {
                 Text(place.name.take(1).uppercase(), color = CB.muted, fontSize = 28.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.BottomStart).padding(8.dp))
             }
-            if (place.visitors > 0) {
-                Text(
-                    "${minOf(place.visitors, 99)} here",
-                    color = CB.ink,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).clip(RoundedCornerShape(50)).background(CB.blue).padding(horizontal = 7.dp, vertical = 3.dp),
-                )
-            }
             val url = Directions.url(place.name, place.address, place.latitude, place.longitude)
-            IconLabel(R.drawable.sym_navigation, "Directions", color = CB.text, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(6.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(Color.Black.copy(alpha = 0.55f))
-                    .clickable { openDirections(context, url) }
-                    .padding(horizontal = 7.dp, vertical = 4.dp))
+            Box(
+                Modifier.align(Alignment.TopStart).padding(4.dp)
+                    .heightIn(min = 44.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .clickable(role = androidx.compose.ui.semantics.Role.Button) { openDirections(context, url) },
+                contentAlignment = Alignment.Center,
+            ) {
+                IconLabel(R.drawable.sym_navigation, "Directions", color = CB.text, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(Color.Black.copy(alpha = 0.78f))
+                        .padding(horizontal = 8.dp, vertical = 6.dp))
+            }
         }
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(place.name, color = CB.text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1)
+        Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(place.name, color = CB.text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 18.sp)
             val parts = ArrayList<String>()
+            if (place.visitors > 0) parts.add(minOf(place.visitors, 99).toString() + " here")
             if (place.type.isNotEmpty()) parts.add(place.type)
             Units.miles(place.distanceMiles)?.let { parts.add(it) }
             if (place.campus) parts.add("Campus")
             if (place.darkroom) parts.add("Darkroom")
-            Text(parts.joinToString(" · "), color = CB.muted, fontSize = 11.sp, maxLines = 1)
+            Text(parts.joinToString(" · "), color = CB.muted, fontSize = 12.sp, lineHeight = 16.sp)
         }
     }
 }
@@ -231,15 +236,30 @@ fun PlaceDetailScreen(
         detail?.longitude ?: place.longitude,
     )
 
-    Column(Modifier.fillMaxSize().background(CB.background)) {
+    val placeScroll = rememberScrollState()
+    val keyboardOpen = keyboardHeight() > 0
+    val placeMessageCount = detail?.messages?.size ?: 0
+    val aiTurnCount = aiTurns.size
+    var previousChat by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    LaunchedEffect(keyboardOpen, placeMessageCount, aiTurnCount, detail != null) {
+        val now = placeMessageCount to aiTurnCount
+        val changed = previousChat != null && previousChat != now
+        previousChat = now
+        if (detail != null && (keyboardOpen || (changed && placeScroll.maxValue < Int.MAX_VALUE))) {
+            androidx.compose.runtime.withFrameNanos { }
+            if (keyboardOpen || placeScroll.value > 0) placeScroll.scrollTo(placeScroll.maxValue)
+        }
+    }
+
+    Column(Modifier.fillMaxSize().background(CB.background).composerInsets()) {
         TopAppBar(
             navigationIcon = {
                 IconButton(onClick = onBack) { SymIcon(R.drawable.sym_arrow_back, contentDescription = "Back", tint = CB.text) }
             },
-            title = { Text(place.name, fontWeight = FontWeight.Bold, maxLines = 1) },
+            title = { Text(place.name, fontWeight = FontWeight.Bold, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = CB.background, titleContentColor = CB.text),
         )
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(placeScroll).padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (photos.isNotEmpty()) {
                 val pager = rememberPagerState(pageCount = { photos.size })
                 HorizontalPager(state = pager, modifier = Modifier.fillMaxWidth().aspectRatio(4f / 3f).clip(RoundedCornerShape(12.dp))) { page ->
@@ -290,7 +310,7 @@ fun PlaceDetailScreen(
                                 Box(Modifier.size(46.dp).clip(CircleShape)) {
                                     RemoteImage(person.photo, modifier = Modifier.size(46.dp).clip(CircleShape), eyeSize = 18)
                                 }
-                                person.age?.let { Text(it.toString(), color = CB.muted, fontSize = 10.sp) }
+                                person.age?.let { Text(it.toString(), color = CB.muted, fontSize = 11.sp) }
                             }
                             }
                         }
@@ -351,6 +371,12 @@ fun PlaceDetailScreen(
                 Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = CB.blue) }
             }
             error?.let { Text(it, color = CB.danger, fontSize = 13.sp) }
+        }
+        if (detail != null) {
+            Column(
+                Modifier.fillMaxWidth().background(CB.background).padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
             if (detail != null) {
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
@@ -393,6 +419,7 @@ fun PlaceDetailScreen(
                     Text("Add your AI API key in Accounts to ask about places.", color = CB.muted, fontSize = 12.sp)
                 }
             }
+            }
         }
     }
 }
@@ -414,7 +441,7 @@ private fun PlacePostRow(post: CommunityPost) {
                 )
             }
             post.at?.let {
-                Text(SimpleDateFormat("h:mm a", Locale.US).format(Date(it)), color = CB.muted, fontSize = 10.sp)
+                Text(SimpleDateFormat("h:mm a", Locale.US).format(Date(it)), color = CB.muted, fontSize = 11.sp)
             }
         }
     }

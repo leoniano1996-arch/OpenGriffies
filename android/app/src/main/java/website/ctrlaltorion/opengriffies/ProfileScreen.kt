@@ -1,4 +1,6 @@
 package website.ctrlaltorion.opengriffies
+
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 
 import android.content.ClipData
@@ -141,15 +143,15 @@ fun ProfileScreen(
                         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                         cm.setPrimaryClip(ClipData.newPlainText("profile", link))
                         model.notice = "Copied $link"
-                    }) { SymIcon(R.drawable.sym_link, tint = CB.text) }
+                    }) { SymIcon(R.drawable.sym_link, contentDescription = tr("Copiar enlace", "Copy profile link"), tint = CB.text) }
                 }
             },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = CB.background, titleContentColor = CB.text),
         )
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
             val pager = rememberPagerState(pageCount = { photos.size })
             Box(Modifier.fillMaxWidth()) {
-                HorizontalPager(state = pager, modifier = Modifier.fillMaxWidth().aspectRatio(4f / 5f)) { page ->
+                HorizontalPager(state = pager, modifier = Modifier.fillMaxWidth().aspectRatio(1f)) { page ->
                     RemoteImage(
                         photos[page],
                         modifier = Modifier.fillMaxSize().background(CB.card),
@@ -173,7 +175,7 @@ fun ProfileScreen(
                     )
                 }
             }
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         heading,
@@ -203,7 +205,7 @@ fun ProfileScreen(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(18.dp))
                             .background(CB.card)
-                            .clickable { onOpenSpot(s) }
+                            .clickable(role = androidx.compose.ui.semantics.Role.Button) { onOpenSpot(s) }
                             .padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -220,27 +222,22 @@ fun ProfileScreen(
                             if (s.neighborhood.isNotEmpty()) {
                                 Text(s.neighborhood, color = CB.muted, fontSize = 13.sp)
                             }
-                            Text("Tap to see on map and get directions", color = CB.muted, fontSize = 11.sp)
+                            Text("Tap to see on map and get directions", color = CB.muted, fontSize = 12.sp)
                         }
                         SymIcon(R.drawable.sym_chevron_right, tint = CB.muted, modifier = Modifier.size(20.dp))
                     }
                 }
                 val blurb = profile?.blurb ?: card.blurb
                 if (blurb.isNotEmpty()) Text(blurb, color = CB.text)
-                Button(
-                    onClick = { onChat(model.chatTargetFor(card, profile)) },
-                    colors = ButtonDefaults.buttonColors(containerColor = CB.blue, contentColor = CB.ink),
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text("Message", fontWeight = FontWeight.Bold) }
                 GrindrTapButton(model, card)
                 error?.let { Text(it, color = CB.danger, fontSize = 13.sp) }
                 val stats = profile?.stats ?: emptyList()
                 if (stats.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         for (row in stats) {
-                            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                                Text(row.label, color = CB.muted, modifier = Modifier.weight(1f))
-                                Text(row.value, color = CB.text, textAlign = TextAlign.End)
+                            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text(row.label, color = CB.muted, modifier = Modifier.weight(0.8f))
+                                Text(row.value, color = CB.text, textAlign = TextAlign.End, modifier = Modifier.weight(1.2f))
                             }
                         }
                     }
@@ -272,6 +269,17 @@ fun ProfileScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text(if (blocking) "Blocking…" else "Block", color = CB.danger) }
             }
+        }
+        Row(
+            Modifier.fillMaxWidth().background(CB.background).padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Button(
+                onClick = { onChat(model.chatTargetFor(card, profile)) },
+                colors = ButtonDefaults.buttonColors(containerColor = CB.blue, contentColor = CB.ink),
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+            ) { Text("Message", fontWeight = FontWeight.Bold) }
         }
     }
     if (confirmBlock) {

@@ -1,5 +1,12 @@
 package website.ctrlaltorion.opengriffies
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.unit.sp
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -129,19 +136,36 @@ fun TopAppBar(
     windowInsets: WindowInsets = TopAppBarDefaults.windowInsets,
     colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(containerColor = CB.background, titleContentColor = CB.text),
 ) {
-    Column(modifier.fillMaxWidth()) {
-        androidx.compose.material3.TopAppBar(
-            title = {
-                androidx.compose.material3.ProvideTextStyle(
-                    LocalTextStyle.current.copy(fontWeight = FontWeight.SemiBold),
-                    title,
-                )
-            },
-            navigationIcon = navigationIcon,
-            actions = actions,
-            windowInsets = windowInsets,
-            colors = colors,
-        )
+    // Scaffold tabs already pad and consume the status bar. Detail screens still
+    // receive the inset here, so it is applied exactly once on every screen.
+    Column(modifier.fillMaxWidth().background(CB.background).windowInsetsPadding(windowInsets)) {
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.material3.LocalMinimumInteractiveComponentSize provides 44.dp,
+        ) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalContentColor provides CB.text) {
+                    navigationIcon()
+                    Box(
+                        Modifier.weight(1f).padding(horizontal = 8.dp, vertical = 2.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        androidx.compose.material3.ProvideTextStyle(
+                            LocalTextStyle.current.copy(
+                                color = CB.text,
+                                fontSize = 18.sp,
+                                lineHeight = 22.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            title,
+                        )
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, content = actions)
+                }
+            }
+        }
         HorizontalDivider(thickness = 0.5.dp, color = CB.line.copy(alpha = 0.6f))
     }
 }

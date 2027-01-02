@@ -75,11 +75,7 @@ fun RightNowSection(model: AppModel, onOpenAlbums: () -> Unit) {
     LaunchedEffect(model.grindrEmail) {
         if (model.grindrEmail != null) model.refreshRightNow()
     }
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(CB.card).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Text("Right Now", color = CB.text, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+    SettingsSection("Right Now") {
         val post = model.rightNowPost?.takeIf { it.active }
         if (post != null) {
             Text(
@@ -91,7 +87,7 @@ fun RightNowSection(model: AppModel, onOpenAlbums: () -> Unit) {
             if (post.text.isNotEmpty()) Text(post.text, color = CB.text, fontSize = 13.sp)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Hosting emblem (purple house)", color = CB.text, modifier = Modifier.weight(1f), fontSize = 13.sp)
-                Switch(
+                SettingsSwitch(
                     checked = post.hosting,
                     enabled = !model.rightNowBusy,
                     onCheckedChange = { on ->
@@ -108,7 +104,7 @@ fun RightNowSection(model: AppModel, onOpenAlbums: () -> Unit) {
                     enabled = !model.rightNowBusy,
                     colors = ButtonDefaults.buttonColors(containerColor = CB.blue, contentColor = CB.ink),
                 ) { Text("Edit post", fontWeight = FontWeight.Bold) }
-                OutlinedButton(
+                SettingsButton(
                     onClick = {
                         if (!model.rightNowBusy) scope.launch {
                             runCatching { model.endRightNow() }
@@ -132,7 +128,7 @@ fun RightNowSection(model: AppModel, onOpenAlbums: () -> Unit) {
             ) { Text("Post Right Now", fontWeight = FontWeight.Bold) }
         }
         model.rightNowRemaining?.let { Text("Right Now posts left on this account: $it", color = CB.muted, fontSize = 12.sp) }
-        OutlinedButton(onClick = onOpenAlbums, modifier = Modifier.fillMaxWidth()) { Text("Albums shared with you") }
+        SettingsButton(onClick = onOpenAlbums, modifier = Modifier.fillMaxWidth()) { Text("Albums shared with you") }
     }
     if (editing) RightNowDialog(model) { editing = false }
 }

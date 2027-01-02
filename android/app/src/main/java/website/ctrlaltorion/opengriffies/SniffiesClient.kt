@@ -77,13 +77,8 @@ class SniffiesClient(session: SniffiesSession?, private val persist: (SniffiesSe
         const val userAgent =
             "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
 
-        /** Online when the connect heartbeat is newer than the disconnect and under 3 minutes old. */
-        fun online(person: JSONObject): Boolean {
-            val connected = Dates.parse(person.raw("connectUpdateTime")) ?: return false
-            val gone = Dates.parse(person.raw("disconnectTime"))
-            if (gone != null && connected <= gone) return false
-            return connected.time > System.currentTimeMillis() - 180_000
-        }
+        /** Online when the latest connection is newer than the disconnect, as on the Sniffies website. */
+        fun online(person: JSONObject): Boolean = PresenceParser.sniffies(person).online == true
 
         private fun photoFiles(images: List<JSONObject>): List<JSONObject> = images.filter { image ->
             val path = image.str("path") ?: return@filter false
@@ -462,9 +457,10 @@ class SniffiesClient(session: SniffiesSession?, private val persist: (SniffiesSe
             if (profile.str("blurbClassification") == "NSFW") blurb = ""
             val chat = chats[userId]
             val age = JSONValue.age(profile.obj("extended")?.obj("stats")?.raw("age"))
-            val online = online(person)
+            val presence = PresenceParser.sniffies(raw, PresenceSource.grid)
+            val online = presence.online == true
             val photo = primaryPhoto(userId, profile.objs("images"))
-            val distance = JSONValue.bounded(raw.raw("distance"), 0.0, 20000.0)?.let { Math.round(it * 10) / 10.0 }
+            val distance = presence.distanceMiles
             cards.add(
                 Card(
                     id = userId,
@@ -478,6 +474,7 @@ class SniffiesClient(session: SniffiesSession?, private val persist: (SniffiesSe
                     conversationId = chat?.conversationId,
                     unread = chat?.unread ?: 0,
                     traits = TraitParsing.sniffies(person),
+                    presence = presence,
                 ),
             )
         }
@@ -491,9 +488,11 @@ class SniffiesClient(session: SniffiesSession?, private val persist: (SniffiesSe
         val payload = result.json() ?: throw ApiError(502, "Sniffies returned an unreadable inbox.")
         val me = session?.userId ?: throw ApiError(502, "Sniffies returned an unreadable inbox.")
         val people = HashMap<String, JSONObject>()
+        val visitorNodes = HashMap<String, JSONObject>()
         for (entry in payload.objs("partialVisitorData")) {
             val id = entry.str("_id") ?: continue
             people[id] = entry.obj("data") ?: JSONObject()
+            visitorNodes[id] = entry
         }
         val items = ArrayList<Conversation>()
         for (convo in payload.obj("conversationData")?.objs("conversations") ?: emptyList()) {
@@ -510,7 +509,8 @@ class SniffiesClient(session: SniffiesSession?, private val persist: (SniffiesSe
             var preview = last.str("body") ?: ""
             if (preview.isEmpty() && (JSONValue.number(last.raw("filesCount")) ?: 0.0) > 0) preview = "Photo"
             val age = JSONValue.age(profile.obj("extended")?.obj("stats")?.raw("age"))
-            val online = online(person)
+            val presence = visitorNodes[other]?.let { PresenceParser.sniffies(it, PresenceSource.partial) }
+            val online = presence?.online == true
             val photo = primaryPhoto(other, profile.objs("images"))
             items.add(
                 Conversation(
@@ -525,6 +525,7 @@ class SniffiesClient(session: SniffiesSession?, private val persist: (SniffiesSe
                     preview = preview,
                     lastAt = Dates.parse(last.raw("createdAt"))?.time,
                     mine = last.str("author") == me,
+                    presence = presence,
                 ),
             )
         }
@@ -725,11 +726,17 @@ class SniffiesClient(session: SniffiesSession?, private val persist: (SniffiesSe
         val node = data.obj("user") ?: data
         val person = node.obj("data") ?: JSONObject()
         val profile = person.obj("profile") ?: JSONObject()
+        val presence = PresenceParser.sniffies(node, PresenceSource.detail, outer = data.takeIf { it !== node })
+        val currentDistance = when (presence.distanceState) {
+            DistanceState.visible -> presence.distanceMiles
+            DistanceState.hidden -> null
+            DistanceState.unknown -> distance
+        }
         var blurb = profile.str("blurb") ?: ""
         if (profile.str("blurbClassification") == "NSFW") blurb = ""
         val extended = profile.obj("extended") ?: JSONObject()
         val stats = ArrayList(statRows(extended))
-        Units.miles(distance)?.let { stats.add(StatRow("Distance", it)) }
+        Units.miles(currentDistance)?.let { stats.add(StatRow("Distance", it)) }
         val loc = profile.obj("location") ?: person.obj("location") ?: JSONObject()
         val neighborhood = ProfileGeo.label(
             hood = listOf(
@@ -746,8 +753,9 @@ class SniffiesClient(session: SniffiesSession?, private val persist: (SniffiesSe
             source = Source.sniffies,
             name = "",
             age = JSONValue.age(extended.obj("stats")?.raw("age")),
-            distanceMiles = distance,
-            online = online(person),
+            distanceMiles = currentDistance,
+            presence = presence,
+            online = presence.online == true,
             photos = allPhotos(userId, profile.objs("images")),
             blurb = blurb.take(400),
             stats = stats,

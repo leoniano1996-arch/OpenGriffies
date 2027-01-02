@@ -74,6 +74,7 @@ data class Card(
     val accountKey: String = "",
     /** Grindr Right Now state: "HOSTING", "NOT_HOSTING" or "NOT_ACTIVE". */
     val rightNow: String? = null,
+    val presence: Presence? = null,
 )
 
 data class Conversation(
@@ -90,6 +91,7 @@ data class Conversation(
     val mine: Boolean = false,
     /** Which linked account this chat came from. */
     val accountKey: String = "",
+    val presence: Presence? = null,
 )
 
 data class Message(
@@ -102,7 +104,7 @@ data class Message(
     val canAppearInPhotoGallery: Boolean = false,
 )
 
-data class Thread(val messages: List<Message>, val theirReadId: String? = null)
+data class Thread(val messages: List<Message>, val theirReadId: String? = null, val presence: Presence? = null)
 
 /** Where a chat screen points. A new chat has no conversation id yet. */
 data class ChatTarget(
@@ -201,6 +203,7 @@ data class Profile(
     val longitude: Double? = null,
     /** Grindr Right Now state: "HOSTING", "NOT_HOSTING" or "NOT_ACTIVE". */
     val rightNow: String? = null,
+    val presence: Presence? = null,
 )
 
 /** Your own Grindr Right Now post. `postStatus` is ACTIVE, HIDDEN, EXPIRED and so on. */

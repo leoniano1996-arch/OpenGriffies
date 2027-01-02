@@ -404,7 +404,8 @@ class GrindrClient(session: GrindrSession?, private val persist: (GrindrSession?
     }
 
     private fun miles(person: JSONObject): Double? {
-        val meters = JSONValue.bounded(person.raw("distanceMeters") ?: person.raw("distance"), 0.0, 20_000_000.0)
+        if (person.opt("showDistance") == false) return null
+        val meters = JSONValue.bounded(person.raw("distanceMeters") ?: person.raw("distanceMetres") ?: person.raw("distance"), 0.0, 20_000_000.0)
             ?: return null
         return Math.round(meters / 1609.344 * 10) / 10.0
     }
@@ -449,16 +450,17 @@ class GrindrClient(session: GrindrSession?, private val persist: (GrindrSession?
             val person = item.obj("data") ?: item
             val pid = person.digits("profileId") ?: continue
             if (hidden.contains(pid) || removed.contains(pid) || !seen.add(pid)) continue
-            val until = Dates.parse(person.raw("onlineUntil"))
-            val online = if (until != null) until.time > System.currentTimeMillis() else filters.onlineOnly
+            val presence = PresenceParser.grindr(person, PresenceSource.grid, filteredOnline = filters.onlineOnly)
+            val online = presence.online == true
             cards.add(
                 Card(
                     id = "g:$pid",
                     source = Source.grindr,
                     name = (person.str("displayName") ?: "").trim().take(40),
                     age = JSONValue.age(person.raw("age")),
-                    distanceMiles = miles(person),
+                    distanceMiles = presence.distanceMiles,
                     online = online,
+                    presence = presence,
                     photo = primaryHash(person)?.let { photoURLs(it) } ?: emptyList(),
                     blurb = (person.str("aboutMe") ?: "").trim().take(400),
                     traits = TraitParsing.grindr(person),
@@ -511,7 +513,10 @@ class GrindrClient(session: GrindrSession?, private val persist: (GrindrSession?
             val otherId = other.digits("profileId") ?: continue
             val preview = person.obj("preview") ?: JSONObject()
             val hash = other.str("primaryMediaHash")?.takeIf { IDs.isGrindrHash(it) }
-            val online = Dates.parse(other.raw("onlineUntil"))?.let { it.time > System.currentTimeMillis() } ?: false
+            // Some inbox responses put onlineUntil on the conversation rather than the participant.
+            val conversationStatus = person.raw("onlineUntil")?.let { JSONObject().put("onlineUntil", it) }
+            val presence = PresenceParser.grindr(other, PresenceSource.partial, wrapper = conversationStatus)
+            val online = presence.online == true
             items.add(
                 Conversation(
                     conversationId = convoId,
@@ -525,6 +530,7 @@ class GrindrClient(session: GrindrSession?, private val persist: (GrindrSession?
                     preview = previewText(preview),
                     lastAt = Dates.parse(person.raw("lastActivityTimestamp"))?.time,
                     mine = preview.digits("senderId") == me,
+                    presence = presence,
                 ),
             )
         }
@@ -590,7 +596,12 @@ class GrindrClient(session: GrindrSession?, private val persist: (GrindrSession?
         if (readAt != null) {
             seen = messages.lastOrNull { it.mine && (it.at ?: Long.MAX_VALUE) <= readAt }?.id
         }
-        return Thread(messages, seen)
+        val otherProfile = data.obj("profile")
+        val otherId = conversationId.split(":").firstOrNull { it != me }
+        val threadPresence = otherProfile?.takeIf {
+            it.digits("profileId") == null || it.digits("profileId") == otherId
+        }?.let { PresenceParser.grindr(it, PresenceSource.partial) }
+        return Thread(messages, seen, threadPresence)
     }
 
     private fun otherId(userId: String, conversationId: String?): String? {
@@ -936,14 +947,19 @@ class GrindrClient(session: GrindrSession?, private val persist: (GrindrSession?
             if (card != null) {
                 return Profile(
                     id = userId, source = Source.grindr, name = card.name, age = card.age,
-                    distanceMiles = card.distanceMiles, online = card.online,
+                    distanceMiles = card.distanceMiles, online = card.online, presence = Presence(),
                     photos = if (card.photo.isEmpty()) emptyList() else listOf(card.photo),
                     blurb = card.blurb, stats = emptyList(), conversationId = null,
                 )
             }
             throw ApiError(if (result.status == 200) 404 else result.status, errorMessage(result))
         }
-        val distance = miles(person) ?: card?.distanceMiles
+        val presence = PresenceParser.grindr(person, PresenceSource.detail)
+        val distance = when (presence.distanceState) {
+            DistanceState.visible -> presence.distanceMiles
+            DistanceState.hidden -> null
+            DistanceState.unknown -> card?.distanceMiles
+        }
         val loc = person.obj("location") ?: JSONObject()
         val neighborhood = ProfileGeo.label(
             hood = listOf(
@@ -960,7 +976,8 @@ class GrindrClient(session: GrindrSession?, private val persist: (GrindrSession?
             name = (person.str("displayName") ?: card?.name ?: "").take(40),
             age = JSONValue.age(person.raw("age")) ?: card?.age,
             distanceMiles = distance,
-            online = Dates.parse(person.raw("onlineUntil"))?.let { it.time > System.currentTimeMillis() } ?: (card?.online ?: false),
+            presence = presence,
+            online = presence.online ?: (card?.online ?: false),
             photos = allHashes(person).map { photoURLs(it, large = true) },
             blurb = (person.str("aboutMe") ?: card?.blurb ?: "").take(400),
             stats = statRows(person, distance),
@@ -1024,7 +1041,7 @@ class GrindrClient(session: GrindrSession?, private val persist: (GrindrSession?
                 hash != null -> "h:$hash"
                 else -> (if (locked) "locked:" else "viewer:") + row
             }
-            val until = Dates.parse(person.raw("onlineUntil"))?.time
+            val until = PresenceParser.time(person.raw("onlineUntil"))
             val photo = hash?.let { photoURLs(it) } ?: emptyList()
             val name = (person.str("displayName") ?: "").trim().take(40)
             if (pid == null && photo.isEmpty() && name.isEmpty()) return null
@@ -1241,7 +1258,7 @@ class GrindrClient(session: GrindrSession?, private val persist: (GrindrSession?
             val cover = item.obj("coverContent")
             val profile = item.obj("profile")
             val ownerId = profile?.digits("profileId")?.toLongOrNull() ?: item.digits("ownerProfileId")?.toLongOrNull()
-            val until = Dates.parse(profile?.raw("onlineUntil"))?.time
+            val until = PresenceParser.time(profile?.raw("onlineUntil"))
             out.add(
                 SharedAlbum(
                     albumId = albumId,

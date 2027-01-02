@@ -59,10 +59,23 @@ import java.util.Locale
 @Composable
 fun HaremScreen(model: AppModel, onBack: () -> Unit, onOpen: (HaremProfile) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
+    val haremIds = model.harem.map { it.id }
+    androidx.compose.runtime.LaunchedEffect(haremIds) {
+        model.refreshHaremPresence()
+    }
     val sorted = ProfileSorting.sortHarem(
         model.harem.filter { ProfileSorting.matchesHarem(it, query) },
         model.haremSort,
-    ) { model.lastChatAt(it.source, it.userId) }
+    ) { model.lastChatAt(it.source, it.userId) }.let { items ->
+        when (model.haremSort) {
+            ProfileSort.Distance -> items.sortedBy { item ->
+                val p = model.presenceFor(item.source, item.userId)
+                if (p.distanceState == DistanceState.visible) p.distanceMiles ?: Double.POSITIVE_INFINITY else Double.POSITIVE_INFINITY
+            }
+            ProfileSort.Online -> items.sortedByDescending { model.presenceFor(it.source, it.userId).isOnline() }
+            else -> items
+        }
+    }
     Column(Modifier.fillMaxSize().background(CB.background)) {
         TopAppBar(
             navigationIcon = {
@@ -113,6 +126,7 @@ fun HaremScreen(model: AppModel, onBack: () -> Unit, onOpen: (HaremProfile) -> U
 
 @Composable
 private fun HaremCell(model: AppModel, item: HaremProfile, onClick: () -> Unit) {
+    val presence = model.presenceFor(item.source, item.userId)
     Box(
         Modifier
             .aspectRatio(1f)
@@ -144,15 +158,18 @@ private fun HaremCell(model: AppModel, item: HaremProfile, onClick: () -> Unit) 
                 .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color.Transparent, androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.75f))))
                 .padding(6.dp),
         ) {
-            Text(
-                caption,
-                style = LocalTextStyle.current.copy(
-                    color = androidx.compose.ui.graphics.Color.White,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                ).onlineGlow(item.online),
-                maxLines = 1,
-            )
+            Column {
+                Text(
+                    caption,
+                    style = LocalTextStyle.current.copy(
+                        color = androidx.compose.ui.graphics.Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    ).onlineGlow(presence.isOnline()),
+                    maxLines = 1,
+                )
+                PresenceInfo(presence, overlay = true)
+            }
         }
     }
 }
@@ -168,6 +185,10 @@ fun HaremProfileScreen(
 ) {
     val context = LocalContext.current
     var confirmRemove by remember { mutableStateOf(false) }
+    val presence = model.presenceFor(item.source, item.userId)
+    androidx.compose.runtime.LaunchedEffect(item.id) {
+        model.refreshPresence(item.source, item.userId, model.cardForHarem(item).accountKey)
+    }
     val heading = listOfNotNull(item.name.takeIf { it.isNotEmpty() }, item.age?.toString()).joinToString(", ").ifEmpty { item.source.label }
     Column(Modifier.fillMaxSize().background(CB.background)) {
         TopAppBar(
@@ -175,12 +196,15 @@ fun HaremProfileScreen(
                 IconButton(onClick = onBack) { SymIcon(R.drawable.sym_arrow_back, contentDescription = "Back", tint = CB.text) }
             },
             title = {
-                Text(
-                    heading,
-                    style = LocalTextStyle.current.copy(fontWeight = FontWeight.Bold, color = CB.text).onlineGlow(item.online),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Column {
+                    Text(
+                        heading,
+                        style = LocalTextStyle.current.copy(fontWeight = FontWeight.Bold, color = CB.text).onlineGlow(presence.isOnline()),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    PresenceInfo(presence, compact = true)
+                }
             },
             actions = { Box(Modifier.padding(end = 12.dp)) { SourceTag(item.source) } },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = CB.background, titleContentColor = CB.text),
@@ -199,13 +223,13 @@ fun HaremProfileScreen(
             }
             Text(
                 heading,
-                style = LocalTextStyle.current.copy(color = CB.text, fontSize = 22.sp, fontWeight = FontWeight.Bold).onlineGlow(item.online),
+                style = LocalTextStyle.current.copy(color = CB.text, fontSize = 22.sp, fontWeight = FontWeight.Bold).onlineGlow(presence.isOnline()),
             )
-            Units.miles(item.distanceMiles)?.let { IconLabel(R.drawable.sym_location_on, "$it", color = CB.muted) }
+            PresenceInfo(presence, detailed = true)
             if (item.blurb.isNotEmpty()) Text(item.blurb, color = CB.text)
             val saved = SimpleDateFormat("MMM d, h:mm a", Locale.US).format(Date(item.savedAt))
             IconLabel(R.drawable.sym_favorite, "Saved $saved", color = CB.muted, fontSize = 12.sp)
-            for (row in item.stats) {
+            for (row in item.stats.filterNot { it.label == "Distance" }) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                     Text(row.label, color = CB.muted, modifier = Modifier.weight(1f))
                     Text(row.value, color = CB.text, textAlign = TextAlign.End)

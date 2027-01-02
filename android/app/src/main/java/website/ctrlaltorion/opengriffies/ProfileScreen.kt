@@ -88,9 +88,12 @@ fun ProfileScreen(
         val age = (profile?.age ?: card.age)?.toString()
         listOfNotNull(displayName.takeIf { it != card.source.label || card.name.isNotEmpty() }, age).joinToString(", ").ifEmpty { card.source.label }
     }
-    val online = profile?.online ?: card.online
+    val presence = model.presenceFor(card.source, card.id)
+    val online = if (presence.online != null) presence.isOnline() else profile?.online ?: card.online
     val spot = run {
-        val miles = profile?.distanceMiles ?: card.distanceMiles
+        val miles = if (presence.distanceState == DistanceState.visible) presence.distanceMiles
+            else if (presence.distanceState == DistanceState.hidden) null
+            else profile?.distanceMiles ?: card.distanceMiles
         val hood = profile?.neighborhood ?: ""
         val lat = profile?.latitude
         val lng = profile?.longitude
@@ -105,12 +108,15 @@ fun ProfileScreen(
                 IconButton(onClick = onBack) { SymIcon(R.drawable.sym_arrow_back, contentDescription = "Back", tint = CB.text) }
             },
             title = {
-                Text(
-                    heading,
-                    style = LocalTextStyle.current.copy(fontWeight = FontWeight.Bold, color = CB.text).onlineGlow(online),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Column {
+                    Text(
+                        heading,
+                        style = LocalTextStyle.current.copy(fontWeight = FontWeight.Bold, color = CB.text).onlineGlow(online),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    PresenceInfo(presence, compact = true)
+                }
             },
             actions = {
                 IconButton(
@@ -180,6 +186,7 @@ fun ProfileScreen(
                     )
                     SourceTag(card.source)
                 }
+                PresenceInfo(presence, detailed = true)
                 rightNowLabel(profile?.rightNow ?: card.rightNow)?.let { label ->
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
@@ -203,8 +210,10 @@ fun ProfileScreen(
                     ) {
                         SymIcon(R.drawable.sym_location_on, tint = CB.text)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
                             Text(
-                                Units.miles(s.distanceMiles)?.let { "$it away" } ?: "Distance not shared",
+                                PresenceText.distance(presence, System.currentTimeMillis(), locale)
+                                    ?: Units.miles(s.distanceMiles)?.let { "$it away" } ?: "Distance not shared",
                                 color = CB.text,
                                 fontWeight = FontWeight.SemiBold,
                             )

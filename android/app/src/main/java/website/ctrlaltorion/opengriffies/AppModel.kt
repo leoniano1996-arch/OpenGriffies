@@ -212,6 +212,16 @@ class AppModel(context: Context) {
         )
     }
 
+    private var presenceRecords by mutableStateOf<Map<String, PresenceRecord>>(emptyMap())
+    private var presenceGridKeys: Set<String> = emptySet()
+    private val presenceAttempts = HashMap<String, Long>()
+    private val presencePausedUntil = HashMap<Source, Long>()
+    private val presenceMutex = kotlinx.coroutines.sync.Mutex()
+    private var presenceLastRequest = 0L
+    private var presenceGeneration = 0L
+    private var lastSavedPresence: String? = null
+    private val restoredPresenceKeys = LinkedHashSet<String>()
+
     var cards by mutableStateOf<List<Card>>(emptyList())
     var conversations by mutableStateOf<List<Conversation>>(emptyList())
     private val inboxPinsKey = "localInboxPins.v1"
@@ -327,6 +337,7 @@ class AppModel(context: Context) {
         accountColors = loadAccountColors()
         syncAccounts()
         loadHarem()
+        loadPresenceDistances()
         loadDefaultPhotos()
         incomingPhotos = loadIncomingPhotos()
         WidgetSync.sync(appContext, this)
@@ -641,6 +652,7 @@ class AppModel(context: Context) {
 
     private fun clearSniffiesData() {
         invalidateSniffiesInbox()
+        clearPresence(Source.sniffies)
         cards = cards.filter { it.source != Source.sniffies }
         gridWarnings = emptyList()
         chatWarnings = emptyList()
@@ -729,6 +741,7 @@ class AppModel(context: Context) {
         when (source) {
             Source.grindr -> {
                 grindr.logout()
+                clearPresence(Source.grindr)
                 syncAccounts()
                 cards = cards.filter { it.source != source }
                 conversations = conversations.filter { it.source != source }
@@ -743,6 +756,7 @@ class AppModel(context: Context) {
             }
             Source.sniffies -> {
                 if (anonymousMode) disableAnonymousMode()
+                clearPresence(Source.sniffies)
                 invalidateSniffiesInbox()
                 for (client in sniffiesClients) if (client.signedIn) client.logout()
                 syncAccounts()
@@ -763,6 +777,7 @@ class AppModel(context: Context) {
         val slot = key.removePrefix("s").toIntOrNull() ?: return
         val client = sniffiesClients.getOrNull(slot - 1) ?: return
         invalidateSniffiesInbox()
+        clearPresence(Source.sniffies)
         client.logout()
         syncAccounts()
         cards = cards.filter { it.source != Source.sniffies }
@@ -827,6 +842,7 @@ class AppModel(context: Context) {
                 if (e is ApiError && e.status == 401) noteAuthFailure(e, Source.grindr)
                 "Grindr: ${e.message}"
             }
+            agePresenceDistances()
             livePoint = LatLng(lat, lng)
             locationMode = mode
             prefs.edit()
@@ -854,6 +870,7 @@ class AppModel(context: Context) {
                 if (e is ApiError && e.status == 401) noteAuthFailure(e, Source.grindr)
                 "Grindr: ${e.message}"
             }
+            agePresenceDistances()
             livePoint = LatLng(lat, lng)
             locationMode = LocationMode.pin
             prefs.edit()
@@ -877,6 +894,7 @@ class AppModel(context: Context) {
 
     /** Go back to the Sniffies account's own location. */
     suspend fun useHomeLocation() {
+        agePresenceDistances()
         locationMode = LocationMode.home
         livePoint = null
         prefs.edit().remove("locationMode").remove("liveLat").remove("liveLng").apply()
@@ -928,8 +946,10 @@ class AppModel(context: Context) {
         val previous = cards
         try {
             val warnings = ArrayList<String>()
+            val gridPresenceGeneration = presenceGeneration
             val point = gridPoint()
             val fresh = ArrayList<Card>()
+            var grindrFresh: List<Card>? = null
             val fallback = ArrayList<Card>()
             val accounts = activeSniffiesAccounts()
             for ((info, client) in accounts) {
@@ -955,6 +975,7 @@ class AppModel(context: Context) {
                 try {
                     val got = grindr.grid(grindrGeohash(), wanted).map { applyIncomingPhoto(it.copy(accountKey = "grindr")) }
                     grindrFilterKey = wanted.grindrKey
+                    grindrFresh = got
                     for (card in got) merged.putIfAbsent(card.id, card)
                 } catch (e: Exception) {
                     warnings += "Grindr: ${e.message}"
@@ -963,6 +984,10 @@ class AppModel(context: Context) {
                 }
             }
             cards = merged.values.sortedBy { it.distanceMiles ?: Double.POSITIVE_INFINITY }
+            if (gridPresenceGeneration == presenceGeneration) {
+                recordGridPresence(fresh + (grindrFresh ?: emptyList()), fallback)
+                syncPresenceFlags()
+            }
             gridWarnings = warnings
             regrindViews()
         } finally {
@@ -1018,6 +1043,8 @@ class AppModel(context: Context) {
         fetchedInboxAccounts = fetchedAccounts
         all.sortByDescending { it.lastAt ?: Long.MIN_VALUE }
         conversations = all
+        recordPresence(all.map { Triple(it.source, it.userId, it.presence) })
+        syncPresenceFlags()
         chatWarnings = warnings
         regrindViews()
         notifyNewMessages(all, generation)
@@ -1760,6 +1787,7 @@ class AppModel(context: Context) {
     }
 
     suspend fun profile(card: Card): Profile {
+        val generation = presenceGeneration
         val p = when (card.source) {
             Source.sniffies -> profileWithFallback(card.id, card.distanceMiles, card.accountKey)
             Source.grindr -> {
@@ -1768,6 +1796,22 @@ class AppModel(context: Context) {
                 if (pid.isNotEmpty() && pid.all { it in '0'..'9' }) grindr.recordView(pid)
                 got
             }
+        }
+        if (generation == presenceGeneration && p.presence != null) {
+            recordPresence(listOf(Triple(p.source, p.id, p.presence)))
+            if (p.presence.hasStatus) presenceAttempts[presenceKey(p.source, p.id)] = System.currentTimeMillis()
+            syncPresenceFlags()
+            val record = presenceFor(p.source, p.id)
+            val current = if (record.distanceState == DistanceState.visible) record.distanceMiles else null
+            val stats = p.stats.filterNot { it.label == "Distance" }.toMutableList()
+            if (p.stats.any { it.label == "Distance" } || Units.miles(current) != null) {
+                Units.miles(current)?.let { stats.add(StatRow("Distance", it)) }
+            }
+            return mergeIncomingPhotos(p.copy(
+                distanceMiles = current,
+                online = if (record.online != null) record.isOnline() else p.online,
+                stats = stats,
+            ))
         }
         return mergeIncomingPhotos(p)
     }
@@ -1858,6 +1902,10 @@ class AppModel(context: Context) {
             }
         }
         recordIncomingPhotos(target, result.messages)
+        if (result.presence != null) {
+            recordPresence(listOf(Triple(target.source, target.userId, result.presence)))
+            syncPresenceFlags()
+        }
         return result
     }
 
@@ -2307,12 +2355,15 @@ class AppModel(context: Context) {
                 }
             }
         }
+        val savedPresence = presenceFor(card.source, card.id)
         val item = HaremProfile(
             userId = card.id,
             source = card.source,
             name = (detail?.name ?: card.name).trim(),
             age = detail?.age ?: card.age,
-            distanceMiles = detail?.distanceMiles ?: card.distanceMiles,
+            distanceMiles = if (savedPresence.distanceState == DistanceState.visible) savedPresence.distanceMiles
+                else if (savedPresence.distanceState == DistanceState.hidden) null
+                else detail?.distanceMiles ?: card.distanceMiles,
             online = detail?.online ?: card.online,
             blurb = detail?.blurb ?: card.blurb,
             stats = detail?.stats ?: emptyList(),
@@ -2321,6 +2372,7 @@ class AppModel(context: Context) {
         )
         harem = listOf(item) + harem
         saveHarem()
+        savePresenceDistances()
     }
 
     fun removeHared(item: HaremProfile) {
@@ -2332,6 +2384,219 @@ class AppModel(context: Context) {
         // A backup of an unreadable list may still refer to these photos.
         if (haremDir.listFiles()?.any { it.name.startsWith("harem.json") && it.name.endsWith(".bak") } == true) return
         for (name in item.photos) runCatching { File(haremDir, name).delete() }
+    }
+
+    // MARK: Online status, last seen and distance
+
+    private fun presenceKey(source: Source, id: String): String = source.name + ":" + id
+
+    private fun loadPresenceDistances() {
+        try {
+            val saved = prefs.getString("presenceDistances.v1", null)
+            if (saved != null) {
+                val o = JSONObject(saved)
+                val restored = LinkedHashMap<String, PresenceRecord>()
+                for (key in o.keys()) o.optJSONObject(key)?.let { restored[key] = PresenceRecord.restore(it) }
+                presenceRecords = restored
+                restoredPresenceKeys.addAll(restored.keys)
+            }
+        } catch (e: Exception) {
+            Log.w("OpenGriffies", "Could not restore saved distances")
+        }
+    }
+
+    private fun savePresenceDistances() {
+        val saved = JSONObject()
+        val keep = LinkedHashSet<String>()
+        for (item in harem) keep.add(presenceKey(item.source, item.userId))
+        for (convo in conversations.take(200)) keep.add(presenceKey(convo.source, convo.userId))
+        // Preserve distances restored from disk while the inbox is still loading.
+        for (key in restoredPresenceKeys) {
+            if (keep.size >= harem.size + 300) break
+            keep.add(key)
+        }
+        for (key in keep) presenceRecords[key]?.distanceJson()?.let { saved.put(key, it) }
+        val text = saved.toString()
+        if (text != lastSavedPresence) {
+            lastSavedPresence = text
+            prefs.edit().putString("presenceDistances.v1", text).apply()
+        }
+    }
+
+    fun presenceFor(source: Source, id: String): PresenceRecord {
+        val key = presenceKey(source, id)
+        presenceRecords[key]?.let { record ->
+            if (record.distanceMiles != null) return record
+            val saved = harem.firstOrNull { it.source == source && it.userId == id }
+            if (saved?.distanceMiles != null && record.distanceState != DistanceState.visible) {
+                return record.copy(distanceState = DistanceState.hidden, distanceMiles = saved.distanceMiles,
+                    distanceAt = saved.savedAt.takeIf { it > 0 })
+            }
+            return record
+        }
+        val saved = harem.firstOrNull { it.source == source && it.userId == id }
+        return if (saved != null) PresenceRecord.historical(saved.distanceMiles, saved.savedAt) else PresenceRecord()
+    }
+
+    private fun recordPresence(entries: List<Triple<Source, String, Presence?>>) {
+        val now = System.currentTimeMillis()
+        val updated = LinkedHashMap(presenceRecords)
+        var changed = false
+        for ((source, id, presence) in entries) {
+            if (presence == null) continue
+            val key = presenceKey(source, id)
+            val before = updated[key] ?: run {
+                val saved = harem.firstOrNull { it.source == source && it.userId == id }
+                if (saved != null) PresenceRecord.historical(saved.distanceMiles, saved.savedAt) else PresenceRecord()
+            }
+            updated.remove(key)
+            updated[key] = before.merge(presence, now)
+            changed = true
+        }
+        if (!changed) return
+        if (updated.size > 2000) {
+            val keep = harem.map { presenceKey(it.source, it.userId) }.toSet() +
+                conversations.map { presenceKey(it.source, it.userId) }.toSet()
+            val iterator = updated.keys.iterator()
+            while (updated.size > 2000 && iterator.hasNext()) {
+                if (iterator.next() !in keep) iterator.remove()
+            }
+        }
+        presenceRecords = updated
+    }
+
+    private fun recordGridPresence(fresh: List<Card>, fallback: List<Card>) {
+        recordPresence(fresh.map { Triple(it.source, it.id, it.presence) })
+        // People missing from a successfully refreshed Nearby grid no longer have a current grid distance.
+        val seen = (fresh + fallback).map { presenceKey(it.source, it.id) }.toSet()
+        val loaded = fresh.map { it.source }.toSet()
+        val previousKeys = presenceGridKeys
+        var updated: LinkedHashMap<String, PresenceRecord>? = null
+        for (key in previousKeys) {
+            if (key in seen) continue
+            val source = Source.entries.firstOrNull { key.startsWith(it.name + ":") } ?: continue
+            if (source !in loaded) continue
+            val record = presenceRecords[key] ?: continue
+            if (record.distanceState == DistanceState.visible) {
+                if (updated == null) updated = LinkedHashMap(presenceRecords)
+                updated[key] = record.copy(distanceState = DistanceState.hidden)
+            }
+        }
+        updated?.let { presenceRecords = it }
+        presenceGridKeys = seen
+    }
+
+    private fun syncPresenceFlags() {
+        val nextCards = cards.map { card ->
+            val record = presenceRecords[presenceKey(card.source, card.id)]
+            if (record?.online != null) {
+                val online = record.isOnline()
+                if (online != card.online) card.copy(online = online) else card
+            } else card
+        }
+        if (nextCards != cards) cards = nextCards
+        val nextChats = conversations.map { convo ->
+            val record = presenceRecords[presenceKey(convo.source, convo.userId)]
+            if (record?.online != null) {
+                val online = record.isOnline()
+                if (online != convo.online) convo.copy(online = online) else convo
+            } else convo
+        }
+        if (nextChats != conversations) conversations = nextChats
+        savePresenceDistances()
+    }
+
+    private fun clearPresence(source: Source) {
+        presenceGeneration++
+        presenceRecords = presenceRecords.filterKeys { !it.startsWith(source.name + ":") }
+        presenceAttempts.keys.removeAll { it.startsWith(source.name + ":") }
+        restoredPresenceKeys.removeAll { it.startsWith(source.name + ":") }
+        presenceGridKeys = presenceGridKeys.filterNot { it.startsWith(source.name + ":") }.toSet()
+        savePresenceDistances()
+    }
+
+    private fun agePresenceDistances() {
+        presenceRecords = presenceRecords.mapValues { (_, record) ->
+            if (record.distanceState == DistanceState.visible) record.copy(distanceState = DistanceState.hidden) else record
+        }
+        presenceAttempts.clear()
+    }
+
+    suspend fun refreshHaremPresence() {
+        var waited = 0
+        while ((!gridLoadedOnce || loadingGrid) && waited < 8_000 && signedInAnywhere) {
+            delay(200)
+            waited += 200
+        }
+        val snapshot = harem.toList()
+        for (item in snapshot) {
+            if (harem.none { it.id == item.id }) continue
+            refreshPresence(item.source, item.userId)
+        }
+    }
+
+    /** Refresh one saved profile or conversation without recording a Grindr profile view. */
+    suspend fun refreshPresence(source: Source, id: String, accountKey: String? = null) {
+        presenceMutex.withLockRefresh {
+            val key = presenceKey(source, id)
+            val now = System.currentTimeMillis()
+            if ((presencePausedUntil[source] ?: 0L) > now) return@withLockRefresh
+            val nearby = cards.firstOrNull { it.source == source && it.id == id }
+            if (nearby != null && key in presenceGridKeys) {
+                val record = presenceRecords[key]
+                if (record?.statusAt != null && now - record.statusAt < 5 * 60_000) return@withLockRefresh
+            }
+            val current = presenceRecords[key]
+            if (current?.statusAt != null && now - current.statusAt < 5 * 60_000 &&
+                current.distanceState != DistanceState.unknown) return@withLockRefresh
+            val attempted = presenceAttempts[key]
+            if (attempted != null && now - attempted < 5 * 60_000) return@withLockRefresh
+
+            val sniffiesChoice = if (source == Source.sniffies) {
+                val active = activeSniffiesAccounts()
+                active.firstOrNull { it.first.key == accountKey }?.second
+                    ?: active.firstOrNull { it.second === activeSniffies }?.second
+                    ?: active.firstOrNull()?.second
+            } else null
+            if (source == Source.grindr && !grindr.signedIn) return@withLockRefresh
+            if (source == Source.sniffies && sniffiesChoice == null) return@withLockRefresh
+            // The nearby list already contains this person; do not make an extra request for it.
+            if (nearby != null && key in presenceGridKeys) return@withLockRefresh
+
+            val generation = presenceGeneration
+            val wait = 1_000 - (System.currentTimeMillis() - presenceLastRequest)
+            if (wait > 0) delay(wait)
+            if (generation != presenceGeneration) return@withLockRefresh
+            presenceAttempts[key] = System.currentTimeMillis()
+            presenceLastRequest = System.currentTimeMillis()
+            try {
+                val got = when (source) {
+                    Source.grindr -> grindr.profile(id, null)
+                    Source.sniffies -> sniffiesChoice!!.profile(id, null)
+                }
+                if (generation != presenceGeneration) return@withLockRefresh
+                recordPresence(listOf(Triple(source, id, got.presence)))
+                syncPresenceFlags()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                presenceAttempts.remove(key)
+                throw e
+            } catch (e: ApiError) {
+                if (e.status == 429 || e.status == 401 || e.status == 403) {
+                    presencePausedUntil[source] = System.currentTimeMillis() + 5 * 60_000
+                }
+            } catch (_: Exception) {
+                // Keep the previously received information, with its age shown for distance.
+            }
+        }
+    }
+
+    private suspend fun kotlinx.coroutines.sync.Mutex.withLockRefresh(block: suspend () -> Unit) {
+        lock()
+        try {
+            block()
+        } finally {
+            unlock()
+        }
     }
 
     /** Download a photo with a simple user agent. */

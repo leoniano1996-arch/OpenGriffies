@@ -914,7 +914,7 @@ fun GridScreen(
                         val accent = if (card.source == Source.grindr) {
                             model.accountColor("grindr")
                         } else model.accountColor(card.accountKey)
-                        CardCell(card, accent = accent) { onOpen(card) }
+                        CardCell(card, accent = accent, presence = model.presenceFor(card.source, card.id)) { onOpen(card) }
                         }
                     }
                 }
@@ -932,8 +932,15 @@ fun cardCaption(card: Card): String {
 }
 
 @Composable
-fun CardCell(card: Card, accent: Color? = null, onClick: () -> Unit) {
+fun CardCell(card: Card, accent: Color? = null, presence: PresenceRecord? = null, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
+    val status = presence ?: PresenceRecord().merge(
+        card.presence ?: Presence(
+            online = card.online.takeIf { it },
+            distanceState = if (card.distanceMiles != null) DistanceState.visible else DistanceState.unknown,
+            distanceMiles = card.distanceMiles,
+        )
+    )
     val identity = card.name.ifBlank { card.source.label }
     val openLabel = stringResource(R.string.inbox_open_profile, identity)
     Box(
@@ -982,22 +989,26 @@ fun CardCell(card: Card, accent: Color? = null, onClick: () -> Unit) {
                     .padding(horizontal = 6.dp, vertical = 2.dp),
             )
         }
-        Box(
+        Column(
             Modifier
                 .align(Alignment.BottomStart)
                 .fillMaxWidth()
-                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.75f))))
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f))))
                 .padding(6.dp),
         ) {
-            Text(
-                cardCaption(card),
-                style = TextStyle(
-                    color = Color.White,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                ).onlineGlow(card.online),
-                maxLines = 1,
-            )
+            val caption = listOfNotNull(card.name.takeIf { it.isNotEmpty() }, card.age?.toString()).joinToString(" · ")
+            if (caption.isNotEmpty()) {
+                Text(
+                    caption,
+                    style = TextStyle(
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    ).onlineGlow(status.isOnline()),
+                    maxLines = 1,
+                )
+            }
+            PresenceInfo(status, overlay = true)
         }
         if (focused) {
             Box(Modifier.matchParentSize().border(3.dp, CB.blue, RoundedCornerShape(16.dp)))
@@ -1160,6 +1171,7 @@ fun ChatsScreen(model: AppModel, onOpen: (Conversation) -> Unit, onOpenProfile: 
                         } else null
                         ConversationRow(
                             convo = convo,
+                            presence = model.presenceFor(convo.source, convo.userId),
                             pinned = pinned,
                             accent = rowAccent,
                             accountLabel = accountLabel,
@@ -1188,6 +1200,7 @@ private enum class InboxFilter(val label: Int) {
 @Composable
 private fun ConversationRow(
     convo: Conversation,
+    presence: PresenceRecord,
     pinned: Boolean,
     accent: Color,
     accountLabel: String?,
@@ -1200,9 +1213,9 @@ private fun ConversationRow(
     var optionsFocused by remember { mutableStateOf(false) }
     var showOptions by remember { mutableStateOf(false) }
     val chatState = when {
-        pinned && convo.online -> stringResource(R.string.inbox_pinned_online)
+        pinned && presence.isOnline() -> stringResource(R.string.inbox_pinned_online)
         pinned -> stringResource(R.string.inbox_pinned)
-        convo.online -> stringResource(R.string.inbox_online)
+        presence.isOnline() -> stringResource(R.string.inbox_online)
         else -> null
     }
     val displayName = convo.name.ifEmpty { convo.age?.toString() ?: convo.source.label }
@@ -1226,7 +1239,7 @@ private fun ConversationRow(
                 .semantics { contentDescription = profileLabel }
                 .padding(horizontal = 8.dp, vertical = 4.dp),
         ) {
-            Avatar(convo.photo, convo.source, convo.online, seed = convo.userId, ring = accent)
+            Avatar(convo.photo, convo.source, presence.isOnline(), seed = convo.userId, ring = accent)
         }
         Column(
             Modifier.weight(1f)
@@ -1248,7 +1261,7 @@ private fun ConversationRow(
                 }
                 Text(
                     title,
-                    style = LocalTextStyle.current.copy(color = CB.text, fontWeight = FontWeight.SemiBold).onlineGlow(convo.online),
+                    style = LocalTextStyle.current.copy(color = CB.text, fontWeight = FontWeight.SemiBold).onlineGlow(presence.isOnline()),
                     maxLines = 1,
                     modifier = Modifier.weight(1f),
                 )
@@ -1279,6 +1292,7 @@ private fun ConversationRow(
                     )
                 }
             }
+            PresenceInfo(presence, compact = true)
         }
         if (onSetPinned != null) {
             Box {
@@ -1339,6 +1353,9 @@ fun ChatScreen(
     }
     if (showChatPhotos) ChatPhotoGalleryDialog(photoMessages) { showChatPhotos = false }
     LaunchedEffect(model.sniffiesInboxGeneration) { showDrawer = false }
+    LaunchedEffect(target.source, target.userId, target.accountKey) {
+        model.refreshPresence(target.source, target.userId, target.accountKey)
+    }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
@@ -1466,12 +1483,17 @@ fun ChatScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.clickable { onOpenProfile(model.cardFor(target)) },
                 ) {
-                    Avatar(model.photoFor(target), target.source, false, size = 28, seed = target.userId, ring = chatAccent)
-                    Text(
-                        target.title,
-                        style = LocalTextStyle.current.copy(fontWeight = FontWeight.Bold, color = CB.text).onlineGlow(model.onlineFor(target)),
-                        maxLines = 1,
-                    )
+                    val presence = model.presenceFor(target.source, target.userId)
+                    Avatar(model.photoFor(target), target.source, presence.isOnline(), size = 28, seed = target.userId, ring = chatAccent)
+                    Column {
+                        Text(
+                            target.title,
+                            style = LocalTextStyle.current.copy(fontWeight = FontWeight.Bold, color = CB.text).onlineGlow(if (presence.online != null) presence.isOnline() else model.onlineFor(target)),
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        )
+                        PresenceInfo(presence, compact = true)
+                    }
                 }
             },
             actions = {

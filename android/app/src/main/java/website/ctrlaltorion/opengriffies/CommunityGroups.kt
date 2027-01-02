@@ -373,6 +373,7 @@ private fun GroupButton(label: String, enabled: Boolean = true, danger: Boolean 
 }
 
 @Composable
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 internal fun CommunityGroupsContent(
     groups: List<CommunityGroup>,
     selected: CommunityGroup?,
@@ -407,12 +408,15 @@ internal fun CommunityGroupsContent(
     val context = LocalContext.current
     Column(Modifier.fillMaxSize().background(CB.background).composerInsets()) {
         if (selected == null) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(start = 12.dp, end = 4.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Text(context.getString(R.string.groups_title), color = CB.text, fontSize = 18.sp, lineHeight = 22.sp,
-                    fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (signedIn) GroupIcon(R.drawable.sym_refresh, stringResource(R.string.groups_refresh), onRefresh, !loading)
-            }
+            TopAppBar(
+                title = {
+                    Text(context.getString(R.string.groups_title), color = CB.text, fontWeight = FontWeight.Bold,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                },
+                actions = {
+                    if (signedIn) GroupIcon(R.drawable.sym_refresh, stringResource(R.string.groups_refresh), onRefresh, !loading)
+                },
+            )
             CommunitySectionSwitch(groups = true) { if (!it) onFeed() }
         }
         if (loading) {

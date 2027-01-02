@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -38,6 +40,7 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w411dp-h914dp-xhdpi")
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 class MainScreensRenderTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
@@ -322,6 +325,40 @@ class MainScreensRenderTest {
                     Box(Modifier.fillMaxSize()) {
                         val current = detail
                         if (current == null) Root(model)
+                        else if (current == "groups") androidx.compose.material3.Scaffold(containerColor = CB.background) { pad ->
+                            Box(Modifier.fillMaxSize().padding(pad).consumeWindowInsets(pad)) {
+                                var selectedGroup by remember { mutableStateOf<CommunityGroup?>(null) }
+                                val groupFeed = remember { GroupParser.feed(GroupFixtures.feed(), GroupFixtures.me, LatLng(40.76, -111.89)) }
+                                val groupList = remember {
+                                    GroupParser.sorted(groupFeed.groups + GroupParser.grindr(GroupFixtures.grindr(), "111")).mapIndexed { i, g ->
+                                        g.copy(photo = listOf(portraits[i % portraits.size].toURI().toString()),
+                                            members = g.members.mapIndexed { j, m -> m.copy(photo = listOf(portraits[j % portraits.size].toURI().toString())) })
+                                    }
+                                }
+                                CommunityGroupsContent(
+                                    groups = groupList,
+                                    selected = selectedGroup,
+                                    messages = selectedGroup?.let { groupFeed.messages[it.id] }.orEmpty(),
+                                    profiles = groupFeed.users.mapValues { e -> e.value.copy(photo = listOf(portraits[1].toURI().toString())) },
+                                    onOpen = { selectedGroup = it },
+                                    onBack = { selectedGroup = null },
+                                )
+                            }
+                        }
+                        else if (current == "map-preview") androidx.compose.material3.Scaffold(containerColor = CB.background) { pad ->
+                            Box(Modifier.fillMaxSize().padding(pad).consumeWindowInsets(pad)) {
+                                androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
+                                    TopAppBar(title = { androidx.compose.material3.Text("Nearby") })
+                                    NearbyViewToggle(mapShown = true) {}
+                                    Box(Modifier.weight(1f)) {
+                                        NearbyMapPane(model, {}, {}, {}, previewPins = listOf(
+                                            MapPin(MapLayer.sniffies, MapPinKind.sniffiesProfile, Source.sniffies, id(0), 40.761, -111.891,
+                                                headline = "Coffee later?", age = 29, distanceMiles = 0.4, online = true)),
+                                            previewSelection = MapPin(MapLayer.sniffies, MapPinKind.sniffiesProfile, Source.sniffies, id(0), 40.761, -111.891).key)
+                                    }
+                                }
+                            }
+                        }
                         else DetailScreenInsets {
                             when (current) {
                                 "conversation" -> ChatScreen(model, model.chatTargetFor(model.conversations.first()), {}, {}, {})
@@ -345,6 +382,11 @@ class MainScreensRenderTest {
             settle(5)
         }
         capture("nearby", suffix)
+        rule.onNodeWithText("Map").performClick()
+        settle(5)
+        capture("nearby-map", suffix)
+        rule.onNodeWithText("Profiles").performClick()
+        settle(3)
         tab("Chats"); capture("chats", suffix)
         tab("Places"); settle(4); capture("places", suffix)
         tab("Community"); settle(8); capture("community", suffix)
@@ -387,6 +429,21 @@ class MainScreensRenderTest {
         rule.onNodeWithContentDescription("Harem").performClick()
         settle(5)
         capture("harem", suffix)
+
+        detail = "groups"; settle(5)
+        capture("community-groups", suffix)
+        rule.onNodeWithText("Café y conversación").performClick()
+        settle(5)
+        capture("community-group-chat", suffix)
+        keyboard = true
+        applyInsets(); settle(3)
+        capture("community-group-chat-keyboard", suffix)
+        assertAboveKeyboard("Message the group")
+        keyboard = false
+        applyInsets(); settle(2)
+
+        detail = "map-preview"; settle(5)
+        capture("nearby-map-selected", suffix)
     }
 
     private fun assertAboveKeyboard(placeholder: String) {
